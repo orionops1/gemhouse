@@ -238,3 +238,64 @@ export const whatsappMessages = pgTable("whatsapp_messages", {
   index("whatsapp_messages_user_order_idx").on(t.userId,t.orderId,t.createdAt),
   index("whatsapp_messages_provider_idx").on(t.providerMessageId)
 ]);
+
+export const billingDocuments = pgTable("billing_documents", {
+  id:uuid("id").defaultRandom().primaryKey(),
+  userId:text("user_id").notNull().references(()=>user.id,{onDelete:"cascade"}),
+  customerId:uuid("customer_id").notNull().references(()=>contacts.id,{onDelete:"restrict"}),
+  customerOrderId:uuid("customer_order_id").references(()=>customerOrders.id,{onDelete:"set null"}),
+  documentNumber:text("document_number").notNull(), documentType:text("document_type").notNull(),
+  status:text("status").notNull().default("issued"),
+  issueDate:date("issue_date").notNull(), dueDate:date("due_date"),
+  currency:text("currency").notNull().default("LKR"),
+  exchangeRateToLkr:numeric("exchange_rate_to_lkr",{precision:14,scale:6}).notNull().default("1"),
+  subtotal:numeric("subtotal",{precision:16,scale:2}).notNull(),
+  discount:numeric("discount",{precision:16,scale:2}).notNull().default("0"),
+  taxRate:numeric("tax_rate",{precision:7,scale:3}).notNull().default("0"),
+  taxAmount:numeric("tax_amount",{precision:16,scale:2}).notNull().default("0"),
+  total:numeric("total",{precision:16,scale:2}).notNull(),
+  amountPaid:numeric("amount_paid",{precision:16,scale:2}).notNull().default("0"),
+  convertedToInvoiceNumber:text("converted_to_invoice_number"),
+  terms:text("terms"), notes:text("notes"),
+  createdAt:timestamp("created_at").notNull().defaultNow(),
+  updatedAt:timestamp("updated_at").notNull().defaultNow()
+}, t=>[
+  uniqueIndex("billing_documents_user_number_unique").on(t.userId,t.documentNumber),
+  index("billing_documents_user_type_status_idx").on(t.userId,t.documentType,t.status),
+  index("billing_documents_user_due_idx").on(t.userId,t.dueDate),
+  index("billing_documents_user_order_idx").on(t.userId,t.customerOrderId)
+]);
+
+export const billingLines = pgTable("billing_lines", {
+  id:uuid("id").defaultRandom().primaryKey(),
+  userId:text("user_id").notNull().references(()=>user.id,{onDelete:"cascade"}),
+  documentId:uuid("document_id").notNull().references(()=>billingDocuments.id,{onDelete:"cascade"}),
+  lineType:text("line_type").notNull().default("service"),
+  description:text("description").notNull(),
+  quantity:numeric("quantity",{precision:12,scale:3}).notNull().default("1"),
+  unit:text("unit").notNull().default("service"),
+  unitPrice:numeric("unit_price",{precision:16,scale:2}).notNull(),
+  lineTotal:numeric("line_total",{precision:16,scale:2}).notNull(),
+  notes:text("notes"),
+  createdAt:timestamp("created_at").notNull().defaultNow()
+}, t=>[
+  index("billing_lines_user_document_idx").on(t.userId,t.documentId)
+]);
+
+export const billingPayments = pgTable("billing_payments", {
+  id:uuid("id").defaultRandom().primaryKey(),
+  userId:text("user_id").notNull().references(()=>user.id,{onDelete:"cascade"}),
+  documentId:uuid("document_id").notNull().references(()=>billingDocuments.id,{onDelete:"cascade"}),
+  receiptNumber:text("receipt_number").notNull(),
+  amount:numeric("amount",{precision:16,scale:2}).notNull(),
+  currency:text("currency").notNull().default("LKR"),
+  paidAt:date("paid_at").notNull(),
+  paymentMethod:text("payment_method").notNull().default("cash"),
+  reference:text("reference"),
+  notes:text("notes"),
+  isOpeningBalance:boolean("is_opening_balance").notNull().default(false),
+  createdAt:timestamp("created_at").notNull().defaultNow()
+}, t=>[
+  uniqueIndex("billing_payments_user_receipt_unique").on(t.userId,t.receiptNumber),
+  index("billing_payments_user_document_idx").on(t.userId,t.documentId,t.paidAt)
+]);

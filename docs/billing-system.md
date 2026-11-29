@@ -1,0 +1,25 @@
+# Gemhouse billing
+
+## Scope
+
+The Billing workspace is for customer service work: gem cutting and polishing, heat treatment, repairs, resizing, jewellery work, valuations, and other agreed charges. Gemstone purchases and stock-reducing gemstone sales remain in their existing Purchases and Sales ledgers.
+
+A quotation is a customer-facing offer. Converting it creates a new invoice and retains the accepted quotation for reference. An invoice can have one or more payments and receipts. Balances are calculated from the invoice total less recorded payments; a past-due invoice with a balance is shown as overdue.
+
+## Customer-order linkage
+
+A quotation or invoice can be linked to an existing customer order. The document total is copied to the service-order quoted value. The first invoice for an order carries forward the deposit already recorded on that order as an opening payment, with a clearly labelled receipt record. This opening balance is not re-added to the Cashbook because the earlier customer-order deposit may already have been recorded there manually.
+
+Only one active service invoice can be linked to an order. Further instalments are recorded as payments against that invoice. New payments update the service order's paid-to-date amount and create one Cashbook income entry.
+
+## Tax, currency and records
+
+The user enters any applicable tax rate and discount. Gemhouse does not infer tax registration, exemptions, or statutory tax rates. Use the rate applicable to the business after confirming it with an accountant or the relevant authority.
+
+Each document records its currency and exchange rate to LKR. Payment receipts use the invoice currency and are separately numbered. Documents and payments are owner-only and audit logged. Voided documents remain in the register; paid invoices cannot be voided.
+
+## Customer sharing
+
+Print / Save PDF produces a customer document or receipt. The WhatsApp action prepares a message with the document number, total, due date and invoice balance where applicable. It opens WhatsApp for the owner to review and send; it does not send automatically.
+
+The existing read-only customer order tracking page remains a progress tracker. It does not expose quotations, invoices, deposits, or balances.

@@ -38,4 +38,4 @@ The GitHub repository `orionops1/gemhouse` is linked to the Vercel project `gemh
 
 The first release establishes the dashboard, owner authentication flow, inventory listing and creation, ownership labels, setup/health endpoints, and the first schema for stock movements and contacts.
 
-The private operating modules include stock movements, contacts, purchases, sales, customer orders, WhatsApp updates, valuations, reports and a read-only customer tracking page. Prioritise owner-only operational depth; do not introduce staff accounts, subscriptions or customer logins in the personal edition.
+The private operating modules include stock movements, contacts, purchases, sales, service billing (quotations, invoices, partial payments, receipts), customer orders, WhatsApp updates, valuations, reports and a read-only customer tracking page. Prioritise owner-only operational depth; do not introduce staff accounts, subscriptions or customer logins in the personal edition.

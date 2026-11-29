@@ -63,8 +63,8 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
   }
   useEffect(()=>{void refresh();},[mode]);
   const contactOptions=contacts.filter(c=>isPurchase?["supplier","consignor","other"].includes(c.contactType):["customer","other"].includes(c.contactType));
-  const itemOptions=items.filter(item=>item.status==="in_stock"||item.status==="reserved").filter(item=>isPurchase||item.ownershipType!=="customer");
-  const shown=useMemo(()=>documents.filter(d=>!query||[(d.purchaseNumber||d.invoiceNumber||""),d.reference||"",d.paymentStatus].some(v=>v.toLowerCase().includes(query.toLowerCase()))),[documents,query]);
+  const itemOptions=items.filter(item=>(item.status==="in_stock"||item.status==="reserved")&&item.ownershipType==="business");
+  const shown=useMemo(()=>documents.filter(d=>!query||[(d.purchaseNumber||d.invoiceNumber||""),d.reference||"",d.paymentStatus,contacts.find(c=>c.id===(isPurchase?d.supplierId:d.customerId))?.name||"",...d.lines.flatMap(line=>[line.name,line.sku])].some(v=>v.toLowerCase().includes(query.toLowerCase()))),[documents,query]);
   const subtotal=lines.reduce((sum,l)=>sum+(Number(isPurchase?l.unitCost:l.unitPrice)||0)*(Number(l.quantity)||0),0);
   const total=Math.max(0,subtotal+(isPurchase?Number(fees)||0:-(Number(discount)||0)));
   const paid=Number(amountPaid)||0;
@@ -119,9 +119,9 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
       if(!response.ok) {
         const messages:Record<string,string>={
           duplicate_purchase_number:"This purchase number already exists.",duplicate_invoice_number:"This invoice number already exists.",
-          insufficient_stock:"There is not enough stock to complete this sale.",insufficient_parcel_weight:"The parcel does not have enough carat weight.",
+          insufficient_stock:"There is not enough stock to complete this sale.",purchase_non_business_item:"Only business-owned items can be entered as business purchases.",insufficient_parcel_weight:"The parcel does not have enough carat weight.",
           parcel_weight_required:"Enter the carat weight being purchased or sold.",parcel_quantity_must_be_one:"A parcel is tracked as one specimen record.",
-          customer_owned_item_cannot_be_sold:"Customer-owned stock cannot be sold as your own inventory.",
+          customer_owned_item_cannot_be_sold:"Customer-owned stock cannot be sold as your own inventory.",non_business_item_cannot_be_sold:"Only business-owned stock can be sold. Customer and consignment stones are kept separate.",
           payment_exceeds_total:"Payment received cannot exceed the document total.",discount_exceeds_subtotal:"The discount cannot exceed the subtotal.",
           sale_item_not_available:"This item is not currently available for sale."
         };

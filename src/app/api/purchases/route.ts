@@ -16,7 +16,7 @@ const newItemSchema=z.object({
   cutShape:optionalText(80),form:optionalText(60),origin:optionalText(120),transparency:optionalText(60),
   clarityGrade:optionalText(60),cutStyle:optionalText(80),cutQuality:optionalText(80),
   weightCt:optionalNumber(100000),location:optionalText(120),
-  ownershipType:z.enum(["business","customer","consignment"]).default("business"),
+  ownershipType:z.literal("business").default("business"),
   ownerName:optionalText(160),notes:optionalText(3000)
 }).strict();
 const lineSchema=z.object({
@@ -105,6 +105,7 @@ export async function POST(request:Request) {
           const [item]=await tx.select().from(inventoryItems).where(and(eq(inventoryItems.id,line.itemId!),eq(inventoryItems.userId,owner.id))).for("update").limit(1);
           if(!item)throw new Error("purchase_item_not_found");
           if(item.status==="archived")throw new Error("purchase_item_archived");
+          if(item.ownershipType!=="business")throw new Error("purchase_non_business_item");
           if(!["in_stock","out_of_stock"].includes(item.status))throw new Error("purchase_item_not_available");
           if(item.itemType==="gem_parcel" && (line.quantity!==1 || !line.weightCt || line.weightCt<=0))throw new Error("parcel_purchase_requires_one_weighted_parcel");
           itemId=item.id;sku=item.sku;itemLocation=item.location;priorQuantity=item.quantity;isParcel=item.itemType==="gem_parcel";
@@ -151,7 +152,7 @@ export async function POST(request:Request) {
     const message=error instanceof Error?error.message:"unknown_error";
     if(message.includes("purchases_user_number_unique"))return Response.json({error:"duplicate_purchase_number"},{status:409});
     if(message==="purchase_supplier_not_found"||message==="purchase_item_not_found")return Response.json({error:message},{status:404});
-    if(message==="purchase_item_archived"||message==="purchase_item_not_available"||message==="parcel_purchase_requires_one_weighted_parcel")return Response.json({error:message},{status:400});
+    if(message==="purchase_item_archived"||message==="purchase_item_not_available"||message==="purchase_non_business_item"||message==="parcel_purchase_requires_one_weighted_parcel")return Response.json({error:message},{status:400});
     console.error("Purchase create failed:",error);
     return Response.json({error:"purchase_create_failed"},{status:500});
   }

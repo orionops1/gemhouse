@@ -10,7 +10,7 @@ The customer page is read-only. Customers cannot edit orders, sign in, or see an
 
 ## WhatsApp Cloud API setup
 
-WhatsApp sends are optional. Tracking links work without WhatsApp credentials.
+WhatsApp sends are optional. Tracking links work without WhatsApp credentials. Without Cloud API credentials, Gemhouse prepares a customer-specific `wa.me` message with the latest customer-visible update and read-only tracking URL; you review it and press Send yourself. With Cloud API configured, the owner can send through the approved utility template directly from the order workspace.
 
 Configure these **Production** environment variables in the Gemhouse Vercel project:
 
@@ -28,7 +28,7 @@ Create and submit a WhatsApp **Utility** template in WhatsApp Manager. The defau
 
 Provide an example value for each placeholder when submitting it. Gemhouse passes customer name, order number, order title, status, latest customer-visible update and the private tracking URL in that order. The approved template must match this parameter structure; update the implementation if you choose a materially different template.
 
-The owner must record that the customer agreed to receive order-related WhatsApp updates before sending. The send endpoint enforces that flag, a valid phone number, an active tracking link and a customer-visible update. It sends only the approved utility template; it does not provide bulk marketing or arbitrary promotional messaging. The system records the provider message ID and whether WhatsApp accepted or rejected the request. “Accepted” is not a delivery receipt.
+The owner must record that the customer agreed to receive order-related WhatsApp updates before sending or preparing a message. The UI requires recorded consent and a valid customer phone number for both manual and Cloud API routes. Cloud API sends additionally enforce an active tracking link and the latest update being customer-visible. It sends only the approved utility template; it does not provide bulk marketing or arbitrary promotional messaging. The system records the provider message ID and whether WhatsApp accepted or rejected the request. “Accepted” is not a delivery receipt.
 
 ## Database deployment
 

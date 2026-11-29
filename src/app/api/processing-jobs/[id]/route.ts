@@ -82,7 +82,9 @@ export async function PATCH(request:Request,{params}:{params:Promise<{id:string}
           }).where(and(eq(inventoryItems.id,source.id),eq(inventoryItems.userId,owner.id)));
           for(const output of outputs){
             await tx.update(inventoryItems).set({
-              status:"in_stock",location:returnLocation,updatedAt:new Date()
+              status:"in_stock",location:returnLocation,
+              weightCt:completed&&output.outputWeightCt!==null?String(output.outputWeightCt):undefined,
+              updatedAt:new Date()
             }).where(and(eq(inventoryItems.id,output.id),eq(inventoryItems.userId,owner.id)));
             await tx.insert(stockMovements).values({
               userId:owner.id,itemId:output.id,movementType:completed?"processing_output":"processing_output_cancelled",

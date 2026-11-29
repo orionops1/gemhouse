@@ -19,7 +19,7 @@ Configure these **Production** environment variables in the Gemhouse Vercel proj
 - `WHATSAPP_ORDER_UPDATE_TEMPLATE`: approved utility template name. Default: `gemhouse_order_update`.
 - `WHATSAPP_TEMPLATE_LANGUAGE`: approved template language code. Default: `en`.
 - `WHATSAPP_API_VERSION`: Graph API version. Default: `v27.0`.
-- `NEXT_PUBLIC_APP_URL`: production origin, e.g. `https://gemhouse-prasanna-disanayakes-projects.vercel.app`.
+- `NEXT_PUBLIC_APP_URL`: production origin, e.g. `https://gemhouse-chi.vercel.app`.
 - `ORDER_TRACKING_SECRET`: optional long random secret for encrypting tracking tokens. When absent, the key is derived from `BETTER_AUTH_SECRET`. Keep it stable; changing it requires active links to be rotated.
 
 Create and submit a WhatsApp **Utility** template in WhatsApp Manager. The default template name is `gemhouse_order_update`. Use this body with six positional placeholders:

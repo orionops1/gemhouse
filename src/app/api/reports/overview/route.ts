@@ -21,7 +21,7 @@ export async function GET(request:Request) {
       db.select().from(processingJobs).where(eq(processingJobs.userId,owner.id)).orderBy(desc(processingJobs.createdAt)).limit(1000),
       db.select().from(itemValuations).where(eq(itemValuations.userId,owner.id)).orderBy(desc(itemValuations.valuationDate)).limit(2000)
     ]);
-    const activeItems=items.filter(item=>!["archived","sold","out_of_stock"].includes(item.status));
+    const activeItems=items.filter(item=>!["archived","sold","out_of_stock","processed"].includes(item.status));
     const stockValueLkr=activeItems.reduce((sum,item)=>{
       const basis=Number(item.purchaseCostLkr??0);
       return sum+basis*(item.itemType==="gem_parcel"?1:item.quantity);

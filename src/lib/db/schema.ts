@@ -142,7 +142,7 @@ export const purchases = pgTable("purchases", {
   purchaseNumber:text("purchase_number").notNull(), purchasedAt:date("purchased_at").notNull(),
   currency:text("currency").notNull().default("LKR"), exchangeRateToLkr:numeric("exchange_rate_to_lkr",{precision:14,scale:6}).notNull().default("1"),
   subtotal:numeric("subtotal",{precision:16,scale:2}).notNull(), fees:numeric("fees",{precision:16,scale:2}).notNull().default("0"),
-  total:numeric("total",{precision:16,scale:2}).notNull(), status:text("status").notNull().default("received"),
+  total:numeric("total",{precision:16,scale:2}).notNull(), amountPaid:numeric("amount_paid",{precision:16,scale:2}).notNull().default("0"), status:text("status").notNull().default("received"),
   paymentStatus:text("payment_status").notNull().default("paid"), reference:text("reference"), notes:text("notes"),
   createdAt:timestamp("created_at").notNull().defaultNow(), updatedAt:timestamp("updated_at").notNull().defaultNow()
 }, t=>[uniqueIndex("purchases_user_number_unique").on(t.userId,t.purchaseNumber),index("purchases_user_date_idx").on(t.userId,t.purchasedAt)]);

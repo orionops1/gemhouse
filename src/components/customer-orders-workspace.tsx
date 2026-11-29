@@ -132,7 +132,7 @@ export function CustomerOrdersWorkspace(){
       <td><strong>{order.orderNumber}</strong><small>{order.title}</small></td><td><strong>{order.customerName||"Customer"}</strong><small>{order.customerPhone||"No phone recorded"}</small></td>
       <td>{nice(order.orderType)}<small>{order.itemName||"No inventory item linked"}</small></td>
       <td>{new Date(order.receivedAt).toLocaleDateString("en-LK")}<small>{order.dueDate?"Due "+new Date(order.dueDate).toLocaleDateString("en-LK"):"No due date"}</small></td>
-      <td>{money(order.quotedAmount,order.currency)}<small>Deposit {money(order.depositPaid,order.currency)}</small></td>
+      <td>{money(order.quotedAmount,order.currency)}<small>Paid to date {money(order.depositPaid,order.currency)}</small></td>
       <td><span className={"order-status "+order.status}>{nice(order.status)}</span></td>
       <td><div className="order-actions"><button className="order-action" onClick={e=>{e.stopPropagation();void copyLink(order);}}>Status link</button><button className="order-action primary" onClick={e=>{e.stopPropagation();setSelectedId(order.id);setUpdateForm({status:order.status,message:"",internalNote:"",customerVisible:true});}}>Update</button></div></td>
      </tr>)}</tbody></table></div>}
@@ -143,7 +143,7 @@ export function CustomerOrdersWorkspace(){
     <div className="order-detail-grid">
      <div><span>TYPE</span><strong>{nice(selected.orderType)}</strong></div><div><span>STATUS</span><strong>{nice(selected.status)}</strong></div>
      <div><span>PHONE</span><strong>{selected.customerPhone||"Not provided"}</strong></div><div><span>WHATSAPP CONSENT</span><strong>{selected.whatsappConsent?"Recorded for this order":"Not recorded"}</strong></div>
-     <div><span>QUOTED VALUE</span><strong>{money(selected.quotedAmount,selected.currency)}</strong></div><div><span>DEPOSIT</span><strong>{money(selected.depositPaid,selected.currency)}</strong></div>
+     <div><span>QUOTED VALUE</span><strong>{money(selected.quotedAmount,selected.currency)}</strong></div><div><span>PAID TO DATE</span><strong>{money(selected.depositPaid,selected.currency)}</strong></div>
     </div>
     <div className="order-tracking-url" style={{marginTop:12}}>
      <code>{trackingLink?.url||"Tracking URL is hidden until you retrieve it."}</code><button className="order-action" onClick={()=>void copyLink(selected)}><Copy size={13}/> Copy link</button>

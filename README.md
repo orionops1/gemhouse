@@ -24,6 +24,12 @@ Gemhouse manages individual gemstones, gemstone parcels, finished jewellery, pre
 - Better Auth
 - Vercel hosting and GitHub Actions through the native Git connection
 
+## Billing and customer payments
+
+The Billing workspace manages service quotations, invoices, deposits, balances, and printable payment receipts for cutting, heat treatment, repair, and jewellery work. Linked service-order deposits are carried into the first invoice. New invoice payments are added to the Cashbook automatically. Gemstone sales that reduce inventory remain in the Sales ledger.
+
+See [docs/billing-system.md](docs/billing-system.md) for the billing workflow and document rules.
+
 ## Setup
 
 1. Connect a Neon PostgreSQL database to the Gemhouse Vercel project.

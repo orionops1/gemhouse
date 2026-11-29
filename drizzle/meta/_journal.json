@@ -8,6 +8,13 @@
       "when": 1795960800000,
       "tag": "0001_advanced_workspace",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795986000000,
+      "tag": "0002_billing_system",
+      "breakpoints": true
     }
   ]
 }

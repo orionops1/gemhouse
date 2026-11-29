@@ -1,8 +1,9 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { contacts, inventoryItems, processingJobOutputs, processingJobs } from "@/lib/db/schema";
-import { getOwner, recordAudit } from "@/lib/api/owner";
+import { getTransactionalDb } from "@/lib/db/transaction";
+import { auditEvents, contacts, inventoryItems, processingJobOutputs, processingJobs, stockMovements } from "@/lib/db/schema";
+import { getOwner } from "@/lib/api/owner";
 
 export const dynamic="force-dynamic";
 const optionalDate=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional();
@@ -24,7 +25,7 @@ const schema=z.object({
 
 export async function GET(request:Request) {
   const owner=await getOwner(request);
-  if(!owner) return Response.json({error:"unauthorized"},{status:401});
+  if(!owner)return Response.json({error:"unauthorized"},{status:401});
   try {
     const rows=await getDb().select().from(processingJobs)
       .where(eq(processingJobs.userId,owner.id)).orderBy(desc(processingJobs.createdAt)).limit(500);
@@ -37,54 +38,116 @@ export async function GET(request:Request) {
 
 export async function POST(request:Request) {
   const owner=await getOwner(request);
-  if(!owner) return Response.json({error:"unauthorized"},{status:401});
+  if(!owner)return Response.json({error:"unauthorized"},{status:401});
   try {
     const parsed=schema.safeParse(await request.json());
-    if(!parsed.success) return Response.json({error:"invalid_input",details:parsed.error.flatten()},{status:400});
+    if(!parsed.success)return Response.json({error:"invalid_input",details:parsed.error.flatten()},{status:400});
     const v=parsed.data;
-    const db=getDb();
-    const [source]=await db.select({id:inventoryItems.id,sku:inventoryItems.sku})
-      .from(inventoryItems).where(and(eq(inventoryItems.id,v.sourceItemId),eq(inventoryItems.userId,owner.id))).limit(1);
-    if(!source) return Response.json({error:"source_item_not_found"},{status:404});
+    if(v.status==="cancelled" && v.outputs.length>0)return Response.json({error:"cancelled_job_cannot_have_outputs"},{status:400});
     const outputIds=[...new Set([...v.outputs.map(output=>output.itemId),...(v.resultItemId?[v.resultItemId]:[])])];
-    const outputItems=outputIds.length?await db.select({id:inventoryItems.id}).from(inventoryItems)
-      .where(and(eq(inventoryItems.userId,owner.id),inArray(inventoryItems.id,outputIds))):[];
-    if(outputItems.length!==outputIds.length) return Response.json({error:"result_item_not_found"},{status:404});
-    if(outputIds.includes(v.sourceItemId)) return Response.json({error:"source_cannot_be_result"},{status:400});
-    if(v.serviceContactId) {
-      const [contact]=await db.select({id:contacts.id}).from(contacts)
-        .where(and(eq(contacts.id,v.serviceContactId),eq(contacts.userId,owner.id))).limit(1);
-      if(!contact) return Response.json({error:"service_contact_not_found"},{status:404});
-    }
-    const outputTotal=v.outputs.length>0&&v.outputs.every(output=>output.outputWeightCt!==undefined)
-      ? v.outputs.reduce((sum,output)=>sum+(output.outputWeightCt??0),0) : v.outputWeightCt;
-    const yieldPercent=v.inputWeightCt && outputTotal!==undefined && outputTotal!==null
-      ? Math.round((outputTotal/v.inputWeightCt)*100000)/1000 : undefined;
-    const [job]=await db.insert(processingJobs).values({
-      userId:owner.id,jobNumber:v.jobNumber,jobType:v.jobType,sourceItemId:v.sourceItemId,
-      resultItemId:v.outputs[0]?.itemId??v.resultItemId??null,serviceContactId:v.serviceContactId??null,status:v.status,
-      startedAt:v.startedAt??null,completedAt:v.completedAt??null,
-      inputWeightCt:v.inputWeightCt===undefined?null:String(v.inputWeightCt),
-      outputWeightCt:outputTotal===undefined?null:String(outputTotal),
-      yieldPercent:yieldPercent===undefined?null:String(yieldPercent),
-      temperatureC:v.temperatureC===undefined?null:String(v.temperatureC),
-      durationHours:v.durationHours===undefined?null:String(v.durationHours),
-      costLkr:v.costLkr===undefined?null:String(v.costLkr),currency:v.currency,
-      treatmentDetails:v.treatmentDetails??null,notes:v.notes??null
-    }).returning();
-    if(!job) return Response.json({error:"processing_job_create_failed"},{status:500});
-    if(v.outputs.length) {
-      await db.insert(processingJobOutputs).values(v.outputs.map(output=>({
-        userId:owner.id,jobId:job.id,itemId:output.itemId,
-        outputWeightCt:output.outputWeightCt===undefined?null:String(output.outputWeightCt),
-        quantity:output.quantity,notes:output.notes??null
-      })));
-    }
-    await recordAudit(owner.id,"processing_job",job.id,"created",{jobNumber:job.jobNumber,jobType:job.jobType,sourceSku:source.sku});
-    return Response.json({job},{status:201});
+    if(outputIds.includes(v.sourceItemId))return Response.json({error:"source_cannot_be_result"},{status:400});
+    if(v.outputs.length!==new Set(v.outputs.map(output=>output.itemId)).size)
+      return Response.json({error:"duplicate_output_item"},{status:400});
+
+    const result=await getTransactionalDb().transaction(async tx=>{
+      const [source]=await tx.select().from(inventoryItems)
+        .where(and(eq(inventoryItems.id,v.sourceItemId),eq(inventoryItems.userId,owner.id))).for("update").limit(1);
+      if(!source)throw new Error("source_item_not_found");
+      if(!["in_stock","reserved"].includes(source.status))throw new Error("source_item_not_available");
+      let serviceName="Offsite processing";
+      if(v.serviceContactId){
+        const [contact]=await tx.select({id:contacts.id,name:contacts.name}).from(contacts)
+          .where(and(eq(contacts.id,v.serviceContactId),eq(contacts.userId,owner.id))).limit(1);
+        if(!contact)throw new Error("service_contact_not_found");
+        serviceName=contact.name;
+      }
+      const serviceLocation=v.jobType==="testing"?(source.location??"On-site testing"):"With "+serviceName;
+      const outputIdsLocal=[...new Set([...v.outputs.map(output=>output.itemId),...(v.resultItemId?[v.resultItemId]:[])])];
+      const outputItems=outputIdsLocal.length?await tx.select({id:inventoryItems.id,status:inventoryItems.status})
+        .from(inventoryItems).where(and(eq(inventoryItems.userId,owner.id),inArray(inventoryItems.id,outputIdsLocal))):[];
+      if(outputItems.length!==outputIdsLocal.length)throw new Error("result_item_not_found");
+      if(outputItems.some(item=>!["in_stock","reserved"].includes(item.status)))throw new Error("result_item_not_available");
+      if(v.status==="completed" && v.jobType==="cutting" && v.outputs.length===0)
+        throw new Error("cutting_outputs_required");
+
+      const outputTotal=v.outputs.length>0&&v.outputs.every(output=>output.outputWeightCt!==undefined)
+        ?v.outputs.reduce((sum,output)=>sum+(output.outputWeightCt??0),0):v.outputWeightCt;
+      const inputWeight=v.inputWeightCt??(source.weightCt?Number(source.weightCt):undefined);
+      const yieldPercent=inputWeight&&outputTotal!==undefined&&outputTotal!==null
+        ?Math.round((outputTotal/inputWeight)*100000)/1000:undefined;
+      const [job]=await tx.insert(processingJobs).values({
+        userId:owner.id,jobNumber:v.jobNumber,jobType:v.jobType,sourceItemId:v.sourceItemId,
+        resultItemId:v.outputs[0]?.itemId??v.resultItemId??null,serviceContactId:v.serviceContactId??null,status:v.status,
+        sourceLocation:source.location??null,serviceLocation,
+        startedAt:v.startedAt??null,completedAt:v.completedAt??(v.status==="completed"?new Date().toISOString().slice(0,10):null),
+        inputWeightCt:inputWeight===undefined?null:String(inputWeight),
+        outputWeightCt:outputTotal===undefined?null:String(outputTotal),
+        yieldPercent:yieldPercent===undefined?null:String(yieldPercent),
+        temperatureC:v.temperatureC===undefined?null:String(v.temperatureC),
+        durationHours:v.durationHours===undefined?null:String(v.durationHours),
+        costLkr:v.costLkr===undefined?null:String(v.costLkr),currency:v.currency,
+        treatmentDetails:v.treatmentDetails??null,notes:v.notes??null
+      }).returning();
+      if(!job)throw new Error("processing_job_create_failed");
+
+      if(v.outputs.length){
+        await tx.insert(processingJobOutputs).values(v.outputs.map(output=>({
+          userId:owner.id,jobId:job.id,itemId:output.itemId,
+          outputWeightCt:output.outputWeightCt===undefined?null:String(output.outputWeightCt),
+          quantity:output.quantity,notes:output.notes??null
+        })));
+      }
+      if(v.jobType!=="testing" && ["in_progress","awaiting_return"].includes(v.status)){
+        await tx.update(inventoryItems).set({status:"in_processing",location:serviceLocation,updatedAt:new Date()})
+          .where(and(eq(inventoryItems.id,source.id),eq(inventoryItems.userId,owner.id)));
+        await tx.insert(stockMovements).values({
+          userId:owner.id,itemId:source.id,movementType:"processing_out",quantityChange:0,weightChangeCt:"0",
+          fromLocation:source.location,toLocation:serviceLocation,reference:v.jobNumber,notes:"Sent for "+v.jobType
+        });
+      }else if(v.jobType!=="testing" && v.status==="completed"){
+        const sourceProcessed=v.jobType==="cutting"&&v.outputs.length>0;
+        await tx.update(inventoryItems).set({
+          status:sourceProcessed?"processed":"in_stock",
+          location:source.location,
+          weightCt:!sourceProcessed&&outputTotal!==undefined?String(outputTotal):undefined,
+          updatedAt:new Date()
+        }).where(and(eq(inventoryItems.id,source.id),eq(inventoryItems.userId,owner.id)));
+        await tx.insert(stockMovements).values({
+          userId:owner.id,itemId:source.id,movementType:sourceProcessed?"processing_completed":"processing_return",
+          quantityChange:0,weightChangeCt:inputWeight!==undefined&&outputTotal!==undefined?String(outputTotal-inputWeight):"0",
+          fromLocation:serviceLocation,toLocation:source.location,reference:v.jobNumber,
+          notes:sourceProcessed?"Source specimen processed into linked output stones":"Processing completed"
+        });
+      }
+      if(v.outputs.length){
+        for(const output of v.outputs){
+          const completed=v.status==="completed";
+          await tx.update(inventoryItems).set({
+            status:completed?"in_stock":"in_processing",
+            location:completed?source.location:serviceLocation,updatedAt:new Date()
+          }).where(and(eq(inventoryItems.id,output.itemId),eq(inventoryItems.userId,owner.id)));
+          if(completed){
+            await tx.insert(stockMovements).values({
+              userId:owner.id,itemId:output.itemId,movementType:"processing_output",
+              quantityChange:0,weightChangeCt:"0",fromLocation:serviceLocation,toLocation:source.location,
+              reference:v.jobNumber,notes:"Result stone recorded from processing job"
+            });
+          }
+        }
+      }
+      await tx.insert(auditEvents).values({
+        userId:owner.id,entityType:"processing_job",entityId:job.id,action:"created",
+        details:{jobNumber:job.jobNumber,jobType:job.jobType,sourceSku:source.sku,status:job.status,outputCount:v.outputs.length}
+      });
+      return {job};
+    });
+    return Response.json(result,{status:201});
   } catch(error) {
     const message=error instanceof Error?error.message:"unknown_error";
-    if(message.includes("processing_jobs_user_number_unique")) return Response.json({error:"duplicate_job_number"},{status:409});
+    if(["source_item_not_found","result_item_not_found","service_contact_not_found"].includes(message))return Response.json({error:message},{status:404});
+    if(["source_item_not_available","result_item_not_available"].includes(message))return Response.json({error:message},{status:409});
+    if(["cutting_outputs_required","duplicate_output_item"].includes(message))return Response.json({error:message},{status:400});
+    if(message.includes("processing_jobs_user_number_unique"))return Response.json({error:"duplicate_job_number"},{status:409});
     console.error("Processing job create failed:",error);
     return Response.json({error:"processing_job_create_failed"},{status:500});
   }

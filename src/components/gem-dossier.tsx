@@ -95,6 +95,16 @@ export function GemDossier({id}:{id:string}) {
     try {const response=await fetch("/api/attachments/"+fileId,{method:"DELETE"});const result=await response.json();if(!response.ok)throw new Error(result.error||"Unable to delete file.");setNotice("File deleted.");await refresh();}
     catch(e){setError(e instanceof Error?e.message:"Unable to delete file.");}
   }
+  async function changeJobStatus(jobId:string,status:"in_progress"|"awaiting_return"|"completed"|"cancelled") {
+    setSaving(true);setError("");setNotice("");
+    try {
+      const response=await fetch("/api/processing-jobs/"+jobId,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({status})});
+      const result=await response.json();
+      if(!response.ok) throw new Error(result.error==="processing_job_already_closed"?"This processing job is already closed.":result.error||"Unable to update processing status.");
+      setNotice("Processing status updated; stock custody was reconciled.");await refresh();
+    } catch(e) {setError(e instanceof Error?e.message:"Unable to update processing status.");}
+    finally {setSaving(false);}
+  }
   async function saveEdit(e:FormEvent<HTMLFormElement>) {
     e.preventDefault();setSaving(true);setError("");setNotice("");
     try {
@@ -173,7 +183,13 @@ export function GemDossier({id}:{id:string}) {
     {tab==="Processing"&&<section className="dossier-card">
       <div className="dossier-card-title"><div><h2>Cutting and treatment history</h2><p>Track rough-to-cut weight, yield, service costs and treatment details</p></div><button className="primary-button" onClick={()=>{setJobOutputs([{itemId:"",outputWeightCt:"",quantity:"1",notes:""}]);setShowJob(true);}}><Plus size={15}/> Add job</button></div>
       {data.processingJobs.length===0?<div className="dossier-empty"><Gem size={25}/><h3>No processing jobs recorded</h3><p>Record cutting, heat-treatment, re-polishing and repair work against this specimen.</p><button className="secondary-button" onClick={()=>{setJobOutputs([{itemId:"",outputWeightCt:"",quantity:"1",notes:""}]);setShowJob(true);}}>Start a processing record</button></div>:
-      <div className="dossier-timeline">{data.processingJobs.map(j=><article key={j.id} className="dossier-entry"><div className="dossier-entry-head"><strong>{j.jobNumber} · {label(j.jobType)}</strong><time>{label(j.status)}</time></div><div className="dossier-job-metrics">{field("Input",j.inputWeightCt?j.inputWeightCt+" ct":null)}{field("Output",j.outputWeightCt?j.outputWeightCt+" ct":null)}{field("Yield",j.yieldPercent?j.yieldPercent+"%":null)}{field("Cost",money(j.costLkr,j.currency))}</div>{j.outputs&&j.outputs.length>0&&<div className="dossier-linked-outputs"><b>Result stones</b>{j.outputs.map(output=><a key={output.itemId} href={"/inventory/"+output.itemId}>{output.name} · {output.sku}{output.outputWeightCt?" · "+output.outputWeightCt+" ct":""}</a>)}</div>}{j.temperatureC&&<p><b>Temperature:</b> {j.temperatureC} °C</p>}{j.treatmentDetails&&<p>{j.treatmentDetails}</p>}{j.notes&&<p className="dossier-notes">{j.notes}</p>}</article>)}</div>}
+      <div className="dossier-timeline">{data.processingJobs.map(j=><article key={j.id} className="dossier-entry"><div className="dossier-entry-head"><strong>{j.jobNumber} · {label(j.jobType)}</strong><time>{label(j.status)}</time></div><div className="dossier-job-metrics">{field("Input",j.inputWeightCt?j.inputWeightCt+" ct":null)}{field("Output",j.outputWeightCt?j.outputWeightCt+" ct":null)}{field("Yield",j.yieldPercent?j.yieldPercent+"%":null)}{field("Cost",money(j.costLkr,j.currency))}</div>{j.outputs&&j.outputs.length>0&&<div className="dossier-linked-outputs"><b>Result stones</b>{j.outputs.map(output=><a key={output.itemId} href={"/inventory/"+output.itemId}>{output.name} · {output.sku}{output.outputWeightCt?" · "+output.outputWeightCt+" ct":""}</a>)}</div>}{j.temperatureC&&<p><b>Temperature:</b> {j.temperatureC} °C</p>}{j.treatmentDetails&&<p>{j.treatmentDetails}</p>}{j.notes&&<p className="dossier-notes">{j.notes}</p>}
+        {!["completed","cancelled"].includes(j.status)&&<div className="dossier-job-actions">
+          {j.status==="planned"&&<button type="button" className="secondary-button" disabled={saving} onClick={()=>void changeJobStatus(j.id,"in_progress")}>Start processing</button>}
+          {j.status==="in_progress"&&<button type="button" className="secondary-button" disabled={saving} onClick={()=>void changeJobStatus(j.id,"awaiting_return")}>Awaiting return</button>}
+          {["in_progress","awaiting_return"].includes(j.status)&&<button type="button" className="primary-button" disabled={saving} onClick={()=>void changeJobStatus(j.id,"completed")}>Mark returned & complete</button>}
+          <button type="button" className="dossier-job-cancel" disabled={saving} onClick={()=>void changeJobStatus(j.id,"cancelled")}>Cancel job</button>
+        </div>}</article>)}</div>}
     </section>}
 
     {tab==="History"&&<section className="dossier-card"><div className="dossier-card-title"><div><h2>Stock custody and movement</h2><p>Receipts, transfers, reservations and adjustments</p></div></div>

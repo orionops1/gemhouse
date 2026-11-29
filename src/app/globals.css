@@ -206,3 +206,7 @@
 .commerce-payment-action{border:1px solid #dce8dd;background:#f5f9f5;color:#4f7656;border-radius:6px;padding:6px 9px;font-size:8px;font-weight:800;white-space:nowrap}
 .commerce-payment-action:hover{background:#eaf3eb;border-color:#c5d9c8}
 .commerce-paid-label{font-size:8px;font-weight:700;color:#64856a}
+
+.dossier-job-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:11px;border-top:1px solid #edf1ee}
+.dossier-job-actions .primary-button,.dossier-job-actions .secondary-button{min-height:30px;padding:0 10px;font-size:8px}
+.dossier-job-cancel{border:0;background:transparent;color:#a46c60;font-size:8px;text-decoration:underline;text-underline-offset:3px}

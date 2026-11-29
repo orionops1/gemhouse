@@ -8,7 +8,7 @@ export const dynamic="force-dynamic";
 const schema=z.object({
   contactType:z.enum(["customer","supplier","consignor","cutter","heat_treatment","laboratory","valuer","other"]),
   name:z.string().trim().min(2).max(160),company:z.string().trim().max(160).optional(),
-  phone:z.string().trim().max(50).optional(),email:z.string().trim().email().max(200).optional(),
+  phone:z.string().trim().max(50).optional(),email:z.preprocess(v=>v===""?undefined:v,z.string().trim().email().max(200).optional()),
   address:z.string().trim().max(1000).optional(),notes:z.string().trim().max(3000).optional()
 }).strict();
 

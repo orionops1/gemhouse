@@ -18,6 +18,7 @@ type Test = {id:string;testedAt:string;instrument:string;method:string|null;read
 type Valuation = {id:string;valuationDate:string;basis:string;currency:string;amount:string;method:string|null;confidence:string|null;valuer:string|null;notes:string|null};
 type Job = {id:string;jobNumber:string;jobType:string;status:string;startedAt:string|null;completedAt:string|null;inputWeightCt:string|null;outputWeightCt:string|null;yieldPercent:string|null;temperatureC:string|null;durationHours:string|null;costLkr:string|null;currency:string;treatmentDetails:string|null;notes:string|null;outputs?:{itemId:string;sku:string;name:string;outputWeightCt:string|null;quantity:number;notes:string|null}[]};
 type AvailableItem = {id:string;sku:string;name:string;weightCt:string|null;quantity:number};
+type ServiceContact = {id:string;name:string;company:string|null;contactType:string};
 type Movement = {id:string;movementType:string;quantityChange:number;fromLocation:string|null;toLocation:string|null;reference:string|null;notes:string|null;createdAt:string};
 type Dossier = {item:Item;tests:Test[];valuations:Valuation[];processingJobs:Job[];attachments:{id:string;fileName:string;fileUrl:string;mimeType:string|null;attachmentType:string;caption:string|null}[];movements:Movement[]};
 type Tab = "Details" | "Gemology" | "Valuations" | "Processing" | "History" | "Files";
@@ -38,13 +39,14 @@ export function GemDossier({id}:{id:string}) {
   const [showJob,setShowJob]=useState(false);
   const [uploadFile,setUploadFile]=useState<File|null>(null);
   const [availableItems,setAvailableItems]=useState<AvailableItem[]>([]);
+  const [serviceContacts,setServiceContacts]=useState<ServiceContact[]>([]);
   const [jobOutputs,setJobOutputs]=useState<{itemId:string;outputWeightCt:string;quantity:string;notes:string}[]>([]);
   const [uploadCaption,setUploadCaption]=useState("");
   const [uploadType,setUploadType]=useState("photo");
   const [edit,setEdit]=useState<Record<string,string>>({});
   const [test,setTest]=useState({instrument:"refractometer",method:"",reading:"",observation:"",interpretation:"",confidence:"medium",reportReference:"",notes:""});
   const [valuation,setValuation]=useState({valuationDate:new Date().toISOString().slice(0,10),basis:"market",currency:"LKR",amount:"",method:"",confidence:"medium",notes:""});
-  const [job,setJob]=useState({jobNumber:"",jobType:"cutting",status:"planned",startedAt:new Date().toISOString().slice(0,10),inputWeightCt:"",outputWeightCt:"",temperatureC:"",durationHours:"",costLkr:"",currency:"LKR",treatmentDetails:"",notes:""});
+  const [job,setJob]=useState({jobNumber:"",jobType:"cutting",serviceContactId:"",status:"planned",startedAt:new Date().toISOString().slice(0,10),inputWeightCt:"",outputWeightCt:"",temperatureC:"",durationHours:"",costLkr:"",currency:"LKR",treatmentDetails:"",notes:""});
 
   async function refresh() {
     setLoading(true);setError("");
@@ -65,6 +67,7 @@ export function GemDossier({id}:{id:string}) {
     finally { setLoading(false); }
   }
   useEffect(()=>{void refresh();},[id]);
+  useEffect(()=>{let active=true;fetch("/api/contacts",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(body=>{if(active&&body?.contacts)setServiceContacts(body.contacts as ServiceContact[]);}).catch(()=>{});return()=>{active=false;};},[]);
   useEffect(()=>{let active=true;fetch("/api/inventory?limit=1000",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(body=>{if(active&&body?.items)setAvailableItems((body.items as AvailableItem[]).filter(item=>item.id!==id));}).catch(()=>{});return()=>{active=false;};},[id]);
 
   async function submit(url:string,body:unknown,close:()=>void) {
@@ -238,9 +241,10 @@ export function GemDossier({id}:{id:string}) {
       <label className="full-field">Notes<textarea rows={3} value={valuation.notes} onChange={e=>setValuation({...valuation,notes:e.target.value})}/></label>
     </div><div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setShowValuation(false)}>Cancel</button><button className="primary-button" disabled={saving}>{saving?"Saving…":"Save valuation"}</button></div></form></section></div>}
 
-    {showJob&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowJob(false);}}><section className="item-modal dossier-modal" role="dialog" aria-modal="true"><div className="modal-heading"><div><span className="eyebrow">WORKSHOP TRACKER</span><h2>New processing job</h2><p>Track weight before and after processing, treatment conditions and cost.</p></div><button className="icon-button" onClick={()=>setShowJob(false)}>×</button></div><form className="item-form" onSubmit={e=>{e.preventDefault();void submit("/api/processing-jobs",{sourceItemId:id,...job,inputWeightCt:job.inputWeightCt?Number(job.inputWeightCt):undefined,outputWeightCt:job.outputWeightCt?Number(job.outputWeightCt):undefined,temperatureC:job.temperatureC?Number(job.temperatureC):undefined,durationHours:job.durationHours?Number(job.durationHours):undefined,costLkr:job.costLkr?Number(job.costLkr):undefined,outputs:jobOutputs.filter(o=>o.itemId).map(o=>({itemId:o.itemId,outputWeightCt:o.outputWeightCt?Number(o.outputWeightCt):undefined,quantity:Number(o.quantity),notes:o.notes||undefined}))},()=>setShowJob(false));}}><div className="form-grid">
+    {showJob&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowJob(false);}}><section className="item-modal dossier-modal" role="dialog" aria-modal="true"><div className="modal-heading"><div><span className="eyebrow">WORKSHOP TRACKER</span><h2>New processing job</h2><p>Track weight before and after processing, treatment conditions and cost.</p></div><button className="icon-button" onClick={()=>setShowJob(false)}>×</button></div><form className="item-form" onSubmit={e=>{e.preventDefault();void submit("/api/processing-jobs",{sourceItemId:id,...job,serviceContactId:job.serviceContactId||undefined,inputWeightCt:job.inputWeightCt?Number(job.inputWeightCt):undefined,outputWeightCt:job.outputWeightCt?Number(job.outputWeightCt):undefined,temperatureC:job.temperatureC?Number(job.temperatureC):undefined,durationHours:job.durationHours?Number(job.durationHours):undefined,costLkr:job.costLkr?Number(job.costLkr):undefined,outputs:jobOutputs.filter(o=>o.itemId).map(o=>({itemId:o.itemId,outputWeightCt:o.outputWeightCt?Number(o.outputWeightCt):undefined,quantity:Number(o.quantity),notes:o.notes||undefined}))},()=>setShowJob(false));}}><div className="form-grid">
       <label>Job reference *<input required value={job.jobNumber} onChange={e=>setJob({...job,jobNumber:e.target.value})} placeholder="e.g. CUT-2026-001"/></label>
       <label>Process type<select value={job.jobType} onChange={e=>setJob({...job,jobType:e.target.value})}><option value="cutting">Cutting</option><option value="heat_treatment">Heat treatment</option><option value="repolishing">Re-polishing</option><option value="repair">Repair</option><option value="testing">Testing</option><option value="other">Other</option></select></label>
+      <label>Workshop / service provider<select value={job.serviceContactId} onChange={e=>setJob({...job,serviceContactId:e.target.value})}><option value="">Not specified</option>{serviceContacts.filter(contact=>["cutter","heat_treatment","laboratory","valuer","other"].includes(contact.contactType)).map(contact=><option key={contact.id} value={contact.id}>{contact.name}{contact.company?" · "+contact.company:" · "+label(contact.contactType)}</option>)}</select></label>
       <label>Status<select value={job.status} onChange={e=>setJob({...job,status:e.target.value})}><option value="planned">Planned</option><option value="in_progress">In progress</option><option value="awaiting_return">Awaiting return</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label>
       <label>Started date<input type="date" value={job.startedAt} onChange={e=>setJob({...job,startedAt:e.target.value})}/></label>
       <label>Input weight (ct)<input type="number" min="0" step="0.001" value={job.inputWeightCt} onChange={e=>setJob({...job,inputWeightCt:e.target.value})}/></label>

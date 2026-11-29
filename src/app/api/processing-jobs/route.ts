@@ -44,6 +44,7 @@ export async function POST(request:Request) {
     if(!parsed.success)return Response.json({error:"invalid_input",details:parsed.error.flatten()},{status:400});
     const v=parsed.data;
     if(v.status==="cancelled" && v.outputs.length>0)return Response.json({error:"cancelled_job_cannot_have_outputs"},{status:400});
+    if(v.outputs.length>0 && v.jobType!=="cutting")return Response.json({error:"result_stones_only_for_cutting"},{status:400});
     const outputIds=[...new Set([...v.outputs.map(output=>output.itemId),...(v.resultItemId?[v.resultItemId]:[])])];
     if(outputIds.includes(v.sourceItemId))return Response.json({error:"source_cannot_be_result"},{status:400});
     if(v.outputs.length!==new Set(v.outputs.map(output=>output.itemId)).size)
@@ -163,7 +164,7 @@ export async function POST(request:Request) {
     const message=error instanceof Error?error.message:"unknown_error";
     if(["source_item_not_found","result_item_not_found","service_contact_not_found"].includes(message))return Response.json({error:message},{status:404});
     if(["source_item_not_available","result_item_not_available"].includes(message))return Response.json({error:message},{status:409});
-    if(["cutting_outputs_required","duplicate_output_item"].includes(message))return Response.json({error:message},{status:400});
+    if(["cutting_outputs_required","duplicate_output_item","result_stones_only_for_cutting","result_quantity_mismatch"].includes(message))return Response.json({error:message},{status:400});
     if(message.includes("processing_jobs_user_number_unique"))return Response.json({error:"duplicate_job_number"},{status:409});
     console.error("Processing job create failed:",error);
     return Response.json({error:"processing_job_create_failed"},{status:500});

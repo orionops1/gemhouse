@@ -93,7 +93,7 @@ export async function POST(request:Request) {
           }).where(and(eq(inventoryItems.id,item.id),eq(inventoryItems.userId,owner.id)));
           await tx.insert(stockMovements).values({
             userId:owner.id,itemId:item.id,movementType:"sale",quantityChange:isFull?-item.quantity:0,
-            fromLocation:item.location,toLocation:null,reference:v.invoiceNumber,
+            weightChangeCt:String(-line.weightCt),fromLocation:item.location,toLocation:null,reference:v.invoiceNumber,
             notes:isFull?"Gem parcel sold in full":`Partial parcel sale: ${line.weightCt.toFixed(3)} ct`
           });
           const allocatedCostInSaleCurrency=allocatedCost/v.exchangeRateToLkr;

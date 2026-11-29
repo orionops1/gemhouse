@@ -41,8 +41,7 @@ export async function POST(request: Request) {
     for (const statement of statements) {
       await db.execute(sql.raw(statement));
     }
-    const [check] = await db.execute(sql`SELECT count(*)::int AS total FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('user','session','account','verification','inventory_items','stock_movements','contacts')`);
-    return Response.json({ ok: true, statementsApplied: statements.length, expectedTables: 7, foundTables: Number((check as { total?: number | string }).total ?? 0) });
+    return Response.json({ ok: true, statementsApplied: statements.length, expectedTables: 7 });
   } catch {
     return Response.json({ error: "migration_failed" }, { status: 500 });
   }

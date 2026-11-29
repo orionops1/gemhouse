@@ -122,6 +122,20 @@ export const processingJobs = pgTable("processing_jobs", {
   notes:text("notes"), createdAt:timestamp("created_at").notNull().defaultNow(), updatedAt:timestamp("updated_at").notNull().defaultNow()
 }, t=>[uniqueIndex("processing_jobs_user_number_unique").on(t.userId,t.jobNumber),index("processing_jobs_user_status_idx").on(t.userId,t.status)]);
 
+export const processingJobOutputs = pgTable("processing_job_outputs", {
+  id:uuid("id").defaultRandom().primaryKey(),
+  userId:text("user_id").notNull().references(()=>user.id,{onDelete:"cascade"}),
+  jobId:uuid("job_id").notNull().references(()=>processingJobs.id,{onDelete:"cascade"}),
+  itemId:uuid("item_id").notNull().references(()=>inventoryItems.id,{onDelete:"restrict"}),
+  outputWeightCt:numeric("output_weight_ct",{precision:12,scale:3}),
+  quantity:integer("quantity").notNull().default(1),
+  notes:text("notes"),createdAt:timestamp("created_at").notNull().defaultNow()
+}, t=>[
+  uniqueIndex("processing_job_outputs_user_job_item_unique").on(t.userId,t.jobId,t.itemId),
+  index("processing_job_outputs_item_idx").on(t.userId,t.itemId),
+  index("processing_job_outputs_job_idx").on(t.userId,t.jobId)
+]);
+
 export const purchases = pgTable("purchases", {
   id:uuid("id").defaultRandom().primaryKey(), userId:text("user_id").notNull().references(()=>user.id,{onDelete:"cascade"}),
   supplierId:uuid("supplier_id").references(()=>contacts.id,{onDelete:"set null"}),

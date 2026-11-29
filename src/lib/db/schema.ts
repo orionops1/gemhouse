@@ -115,7 +115,7 @@ export const processingJobs = pgTable("processing_jobs", {
   sourceItemId:uuid("source_item_id").notNull().references(()=>inventoryItems.id,{onDelete:"restrict"}),
   resultItemId:uuid("result_item_id").references(()=>inventoryItems.id,{onDelete:"set null"}),
   serviceContactId:uuid("service_contact_id").references(()=>contacts.id,{onDelete:"set null"}),
-  status:text("status").notNull().default("planned"), startedAt:date("started_at"), completedAt:date("completed_at"),
+  status:text("status").notNull().default("planned"), sourceLocation:text("source_location"), serviceLocation:text("service_location"), startedAt:date("started_at"), completedAt:date("completed_at"),
   inputWeightCt:numeric("input_weight_ct",{precision:12,scale:3}), outputWeightCt:numeric("output_weight_ct",{precision:12,scale:3}),
   yieldPercent:numeric("yield_percent",{precision:7,scale:3}), temperatureC:numeric("temperature_c",{precision:7,scale:2}),
   durationHours:numeric("duration_hours",{precision:8,scale:2}), costLkr:numeric("cost_lkr",{precision:14,scale:2}),

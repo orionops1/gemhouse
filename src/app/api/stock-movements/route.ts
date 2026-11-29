@@ -46,7 +46,7 @@ export async function POST(request:Request) {
         .where(and(eq(inventoryItems.id,v.itemId),eq(inventoryItems.userId,owner.id)))
         .for("update").limit(1);
       if(!item)throw new Error("item_not_found");
-      if(item.status==="archived"||item.status==="sold")throw new Error("item_not_adjustable");
+      if(!["in_stock","reserved","out_of_stock"].includes(item.status))throw new Error("item_not_adjustable");
       let fromLocation=item.location;let toLocation=item.location;
       let quantityChange=0;let weightChange=0;let newQuantity=item.quantity;let newWeight=Number(item.weightCt??0);
       if(v.action==="transfer"){
@@ -70,7 +70,7 @@ export async function POST(request:Request) {
         await tx.update(inventoryItems).set({
           quantity:newQuantity,
           weightCt:item.itemType==="gem_parcel"?String(newWeight):undefined,
-          status:newQuantity===0?"out_of_stock":"in_stock",
+          status:newQuantity===0?"out_of_stock":item.status==="reserved"?"reserved":"in_stock",
           updatedAt:new Date()
         }).where(and(eq(inventoryItems.id,item.id),eq(inventoryItems.userId,owner.id)));
       }

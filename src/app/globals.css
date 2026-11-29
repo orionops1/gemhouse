@@ -210,3 +210,17 @@
 .dossier-job-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:11px;border-top:1px solid #edf1ee}
 .dossier-job-actions .primary-button,.dossier-job-actions .secondary-button{min-height:30px;padding:0 10px;font-size:8px}
 .dossier-job-cancel{border:0;background:transparent;color:#a46c60;font-size:8px;text-decoration:underline;text-underline-offset:3px}
+
+.activity-page{max-width:1320px;margin:0 auto;padding:30px 34px 36px;color:var(--ink)}
+.activity-page .commerce-heading>button{margin-left:auto}
+.activity-list{display:grid}.activity-record{display:flex;gap:12px;padding:14px 17px;border-bottom:1px solid #eff2ef}.activity-record:last-child{border-bottom:0}
+.activity-mark{width:30px;height:30px;display:grid;place-items:center;flex:none;border-radius:8px;background:#eff5f0;color:#5a7b61}
+.activity-main{flex:1;min-width:0}.activity-record-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.activity-record-head strong{font-size:10px;color:#435548}.activity-record-head time{font-size:8px;color:#97a29b;white-space:nowrap}
+.activity-main>small{display:block;color:#96a198;font-size:8px;margin:5px 0}
+.activity-main pre{max-width:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:9px 11px;border-radius:6px;background:#f7faf7;color:#718076;font-size:8px;line-height:1.55}
+.activity-link{font-size:8px;color:#51775a;text-decoration:underline;text-underline-offset:3px}
+.reports-header-actions{display:flex;align-items:center;gap:7px;margin-left:auto}
+.reports-header-actions .secondary-button{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap;min-height:34px;padding:0 10px;font-size:8px}
+@media(max-width:900px){.reports-header-actions{width:100%;margin-left:0;flex-wrap:wrap;justify-content:flex-end}}
+@media(max-width:650px){.activity-page{padding:22px 15px}.activity-record-head{align-items:flex-start;flex-direction:column;gap:4px}.activity-record{padding:12px}.reports-header-actions{justify-content:flex-start}.reports-header-actions .secondary-button{flex:1;padding:0 7px}}

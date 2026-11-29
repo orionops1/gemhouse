@@ -1,6 +1,0 @@
-{
-  "name":"gemhouse","version":"0.1.0","private":true,
-  "scripts":{"dev":"next dev --hostname 0.0.0.0","build":"next build","start":"next start --hostname 0.0.0.0","typecheck":"tsc --noEmit","db:generate":"drizzle-kit generate","db:migrate":"drizzle-kit migrate","db:push":"drizzle-kit push"},
-  "dependencies":{"@better-auth/drizzle-adapter":"^1.7.29","@neondatabase/serverless":"^1.2.2","better-auth":"^1.7.29","drizzle-orm":"^0.45.4","lucide-react":"^1.83.0","next":"^16.4.6","react":"^19.3.1","react-dom":"^19.3.1","zod":"^4.6.7"},
-  "devDependencies":{"@types/node":"^24.10.0","@types/react":"^19.2.0","@types/react-dom":"^19.2.0","drizzle-kit":"^0.31.8","typescript":"^5.9.3"}
-}

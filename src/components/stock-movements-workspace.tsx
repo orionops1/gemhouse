@@ -1,5 +1,5 @@
 "use client";
-import {FormEvent,useEffect,useMemo,useState} from "react";
+import {FormEvent,useEffect,useState} from "react";
 import Link from "next/link";
 import {ArrowLeft,ArrowRightLeft,ClipboardList,MapPin,Plus,RefreshCw,Search,ShieldCheck,SlidersHorizontal} from "lucide-react";
 
@@ -22,7 +22,17 @@ export function StockMovementsWorkspace(){
  const available=items.filter(i=>["in_stock","reserved","out_of_stock"].includes(i.status));
  const selected=items.find(i=>i.id===itemId);
  const eligibleItems=items.filter(i=>action==="reserve"?i.status==="in_stock":action==="release"?i.status==="reserved":["in_stock","reserved","out_of_stock"].includes(i.status));
- const shown=useMemo(()=>movements.filter(m=>(movementFilter==="all"||m.movementType===movementFilter)&&(!query||[m.movementType,m.reference||"",m.fromLocation||"",m.toLocation||"",m.notes||""].some(v=>v.toLowerCase().includes(query.toLowerCase()))||items.some(i=>i.id===m.itemId&&[i.name,i.sku].some(s=>s.toLowerCase().includes(query.toLowerCase())))),[movements,items,query,movementFilter]);
+ const searchTerm=query.trim().toLowerCase();
+ const shown=movements.filter(movement=>{
+  const matchesFilter=movementFilter==="all"||movement.movementType===movementFilter;
+  if(!matchesFilter)return false;
+  if(!searchTerm)return true;
+  const movementMatches=[movement.movementType,movement.reference||"",movement.fromLocation||"",movement.toLocation||"",movement.notes||""]
+   .some(value=>value.toLowerCase().includes(searchTerm));
+  const itemMatches=items.some(item=>item.id===movement.itemId&&[item.name,item.sku]
+   .some(value=>value.toLowerCase().includes(searchTerm)));
+  return movementMatches||itemMatches;
+ });
  async function save(e:FormEvent<HTMLFormElement>){
   e.preventDefault();setSaving(true);setError("");setNotice("");
   try{const payload=action==="transfer"?{action,itemId,toLocationId,reference:reference||undefined,notes:notes||undefined}:action==="adjustment"?{action,itemId,quantityChange:Number(quantityChange),weightChangeCt:Number(weightChangeCt),reference:reference||undefined,notes}:{action,itemId,reference:reference||undefined,notes:notes||undefined};const r=await fetch("/api/stock-movements",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const b=await r.json();if(!r.ok){const map:Record<string,string>={adjustment_below_zero:"That adjustment would make stock negative.",parcel_weight_must_remain_positive:"A parcel must retain a positive weight. Record a sale to close it out.",destination_location_not_found:"Choose a valid storage location.",same_storage_location:"Choose a different destination location.",weight_adjustment_requires_parcel:"Carat adjustments are only valid for gem parcels.",item_not_adjustable:"Sold or archived items cannot be adjusted.",item_not_reservable:"Only available stock can be reserved.",item_not_reserved:"This item does not have an active reservation."};throw new Error(map[b.error]||b.error||"Unable to save stock movement.");}setShowForm(false);setNotice(action==="transfer"?"Stock location updated.":action==="adjustment"?"Stock adjustment recorded.":action==="reserve"?"Stock reserved.":"Reservation released.");setItemId("");setNotes("");setReference("");await refresh();}

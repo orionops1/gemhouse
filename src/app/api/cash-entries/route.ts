@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getTransactionalDb } from "@/lib/db/transaction";
@@ -26,14 +26,22 @@ export async function GET(request:Request) {
   try{
     const params=new URL(request.url).searchParams;
     const entryType=params.get("type");
-    const rows=await getDb().select().from(cashEntries)
-      .where(entryType==="income"||entryType==="expense"
-        ?and(eq(cashEntries.userId,owner.id),eq(cashEntries.entryType,entryType))
-        :eq(cashEntries.userId,owner.id))
-      .orderBy(desc(cashEntries.entryDate),desc(cashEntries.createdAt)).limit(1000);
-    const income=rows.filter(row=>row.entryType==="income").reduce((sum,row)=>sum+Number(row.amount)*Number(row.exchangeRateToLkr),0);
-    const expense=rows.filter(row=>row.entryType==="expense").reduce((sum,row)=>sum+Number(row.amount)*Number(row.exchangeRateToLkr),0);
-    return Response.json({entries:rows,summary:{incomeLkr:income,expenseLkr:expense,netLkr:income-expense}});
+    const where=entryType==="income"||entryType==="expense"
+      ?and(eq(cashEntries.userId,owner.id),eq(cashEntries.entryType,entryType))
+      :eq(cashEntries.userId,owner.id);
+    const [rows,filteredCount,summaryRows]=await Promise.all([
+      getDb().select().from(cashEntries).where(where)
+        .orderBy(desc(cashEntries.entryDate),desc(cashEntries.createdAt)).limit(1000),
+      getDb().select({total:count()}).from(cashEntries).where(where),
+      getDb().select({entryType:cashEntries.entryType,amount:cashEntries.amount,exchangeRateToLkr:cashEntries.exchangeRateToLkr})
+        .from(cashEntries).where(eq(cashEntries.userId,owner.id))
+    ]);
+    const income=summaryRows.filter(row=>row.entryType==="income").reduce((sum,row)=>sum+Number(row.amount)*Number(row.exchangeRateToLkr),0);
+    const expense=summaryRows.filter(row=>row.entryType==="expense").reduce((sum,row)=>sum+Number(row.amount)*Number(row.exchangeRateToLkr),0);
+    return Response.json({
+      entries:rows,totalEntries:Number(filteredCount[0]?.total||0),
+      summary:{incomeLkr:income,expenseLkr:expense,netLkr:income-expense}
+    });
   }catch(error){console.error("Cash entries read failed:",error);return Response.json({error:"cash_entries_unavailable"},{status:503});}
 }
 

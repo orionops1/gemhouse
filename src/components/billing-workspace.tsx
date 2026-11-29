@@ -5,7 +5,8 @@ import {ArrowLeft,MessageCircle,Plus,Printer,Receipt,RefreshCw,Search,ShieldChec
 import {CustomerQuickAdd} from "@/components/customer-quick-add";
 
 type Contact={id:string;name:string;company:string|null;phone:string|null;email:string|null;address:string|null;contactType:string};
-type Order={id:string;orderNumber:string;title:string;orderType:string;customerId:string;currency:string;quotedAmount:string|null;depositPaid:string;dueDate:string|null};
+type BusinessProfile={businessName:string;registeredName:string|null;businessRegistrationNumber:string|null;taxRegistrationNumber:string|null;address:string|null;phone:string|null;email:string|null;website:string|null;invoiceFooter:string|null};
+type Order={id:string;orderNumber:string;title:string;orderType:string;customerId:string;currency:string;exchangeRateToLkr:string;quotedAmount:string|null;depositPaid:string;dueDate:string|null};
 type LineForm={lineType:string;description:string;quantity:string;unit:string;unitPrice:string;notes:string};
 type BillingLine={id:string;lineType:string;description:string;quantity:string;unit:string;unitPrice:string;lineTotal:string;notes:string|null};
 type Payment={id:string;receiptNumber:string;amount:string;currency:string;paidAt:string;paymentMethod:string;reference:string|null;notes:string|null;isOpeningBalance:boolean};
@@ -21,10 +22,11 @@ type SaleRecord={
  id:string;customerId:string|null;invoiceNumber:string;soldAt:string;dueDate:string|null;currency:string;exchangeRateToLkr:string;
  subtotal:string;discount:string;taxRate:string;taxAmount:string;total:string;amountPaid:string;
  paymentStatus:string;reference:string|null;notes:string|null;
- lines:{id:string;sku:string;name:string;unit:string;quantity:number;weightCt:string|null;unitPrice:string;lineTotal:string;notes:string|null}[];
+ lines:{id:string;sku:string;name:string;unit:string;quantity:number;weightCt:string|null;itemWeightCt:string|null;unitPrice:string;lineTotal:string;notes:string|null}[];
  payments:Payment[];
 };
-const today=()=>new Date().toISOString().slice(0,10);
+import {businessDate} from "@/lib/dates";
+const today=()=>businessDate();
 const number=(prefix:string)=>prefix+"-"+today().replaceAll("-","")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
 const freshLine=():LineForm=>({lineType:"service",description:"",quantity:"1",unit:"service",unitPrice:"",notes:""});
 const cap=(value:string)=>value.replaceAll("_"," ").replace(/\b\w/g,letter=>letter.toUpperCase());
@@ -53,6 +55,7 @@ export function BillingWorkspace(){
  const [documents,setDocuments]=useState<Document[]>([]);
  const [contacts,setContacts]=useState<Contact[]>([]);
  const [orders,setOrders]=useState<Order[]>([]);
+ const [profile,setProfile]=useState<BusinessProfile|null>(null);
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
  const [query,setQuery]=useState(""),[filter,setFilter]=useState("all");
@@ -74,15 +77,17 @@ export function BillingWorkspace(){
  async function refresh(){
   setLoading(true);setError("");
   try{
-   const [billingRes,contactRes,orderRes,salesRes]=await Promise.all([
+   const [billingRes,contactRes,orderRes,salesRes,settingsRes]=await Promise.all([
     fetch("/api/billing",{cache:"no-store"}),
     fetch("/api/contacts",{cache:"no-store"}),
     fetch("/api/customer-orders",{cache:"no-store"}),
-    fetch("/api/sales",{cache:"no-store"})
+    fetch("/api/sales",{cache:"no-store"}),
+    fetch("/api/settings",{cache:"no-store"})
    ]);
-   const [billingBody,contactBody,orderBody,salesBody]=await Promise.all([billingRes.json(),contactRes.json(),orderRes.json(),salesRes.json()]);
-   if(!billingRes.ok||!contactRes.ok||!orderRes.ok||!salesRes.ok)
-    throw new Error(billingBody.error||contactBody.error||orderBody.error||salesBody.error||"Unable to load billing records.");
+   const [billingBody,contactBody,orderBody,salesBody,settingsBody]=await Promise.all([billingRes.json(),contactRes.json(),orderRes.json(),salesRes.json(),settingsRes.json()]);
+   if(!billingRes.ok||!contactRes.ok||!orderRes.ok||!salesRes.ok||!settingsRes.ok)
+    throw new Error(billingBody.error||contactBody.error||orderBody.error||salesBody.error||settingsBody.error||"Unable to load billing records.");
+   setProfile(settingsBody.settings||null);
    const serviceDocuments:Document[]=(billingBody.documents||[]).map((document:Document)=>({...document,source:"service"}));
    const saleRows=(salesBody.sales||[]) as SaleRecord[];
    const productDocuments:Document[]=saleRows.map((sale:SaleRecord)=>{
@@ -105,7 +110,7 @@ export function BillingWorkspace(){
      lines:sale.lines.map(line=>({
       id:line.id,lineType:"gem",description:line.name+" · "+line.sku,quantity:String(line.quantity),
       unit:line.weightCt?"parcel":line.unit||"pcs",unitPrice:line.unitPrice,lineTotal:line.lineTotal,
-      notes:[line.weightCt?("Weight: "+line.weightCt+" ct"):"",line.notes||""].filter(Boolean).join(" · ")||null
+      notes:[line.weightCt?("Weight sold: "+line.weightCt+" ct"):line.itemWeightCt?("Gem weight: "+line.itemWeightCt+" ct"):"",line.notes||""].filter(Boolean).join(" · ")||null
      })),
      payments:salePayments
     } as Document;
@@ -115,7 +120,11 @@ export function BillingWorkspace(){
   }catch(e){setError(e instanceof Error?e.message:"Unable to load billing records.");}
   finally{setLoading(false);}
  }
- useEffect(()=>{void refresh();},[]);
+ useEffect(()=>{
+  const search=new URLSearchParams(window.location.search).get("search");
+  if(search)setQuery(search);
+  void refresh();
+ },[]);
  const selected=documents.find(document=>document.id===selectedId)||null;
  const paymentDocument=documents.find(document=>document.id===paymentDocumentId)||null;
  const invoices=documents.filter(document=>document.documentType==="invoice"&&document.status!=="void");
@@ -158,7 +167,7 @@ export function BillingWorkspace(){
   setCustomerOrderId(id);
   const order=orders.find(candidate=>candidate.id===id);
   if(order){
-   setCustomerId(order.customerId);setCurrency(order.currency||"LKR");
+   setCustomerId(order.customerId);setCurrency(order.currency||"LKR");setFx(order.exchangeRateToLkr||"1");
    setDueDate(order.dueDate||"");
    if(lines.length===1&&!lines[0].description.trim())
     setLines([{...lines[0],description:order.title}]);
@@ -351,7 +360,7 @@ export function BillingWorkspace(){
     </div>
     <div className="billing-print-sheet">
      {selectedReceipt?<div className="billing-document-paper">
-      <div className="billing-paper-brand"><span className="billing-paper-mark">G</span><div><strong>GEMHOUSE</strong><small>GEM & JEWELLERY SERVICES</small></div><span className="billing-paper-kind">PAYMENT RECEIPT</span></div>
+      <div className="billing-paper-brand"><span className="billing-paper-mark">G</span><div><strong>{profile?.businessName||"GEMHOUSE"}</strong><small>{profile?.registeredName||"GEM & JEWELLERY SERVICES"}</small>{profile?.address&&<small className="billing-seller-details">{profile.address}</small>}{(profile?.phone||profile?.email)&&<small className="billing-seller-details">{[profile.phone,profile.email].filter(Boolean).join(" · ")}</small>}</div><span className="billing-paper-kind">PAYMENT RECEIPT</span></div>
       <div className="billing-paper-meta"><div><span>RECEIPT NUMBER</span><strong>{selectedReceipt.receiptNumber}</strong><span>PAYMENT DATE</span><strong>{selectedReceipt.paidAt}</strong></div><div><span>RECEIVED FROM</span><strong>{selected.customerName}</strong><span>INVOICE</span><strong>{selected.documentNumber}</strong></div></div>
       <div className="billing-receipt-amount"><span>AMOUNT RECEIVED</span><strong>{fmt(selectedReceipt.amount,selectedReceipt.currency)}</strong></div>
       <div className="billing-paper-row"><span>Payment method</span><strong>{cap(selectedReceipt.paymentMethod)}</strong></div>
@@ -359,7 +368,7 @@ export function BillingWorkspace(){
       <div className="billing-paper-row"><span>Invoice total</span><strong>{fmt(selected.total,selected.currency)}</strong></div>
       
       {selectedReceipt.notes&&<p className="billing-paper-notes">{selectedReceipt.notes}</p>}
-      <footer>Thank you. Please retain this receipt for your records.</footer>
+      <footer><span>Received by {profile?.businessName||"Gemhouse"} · Please retain this receipt for your records.</span>{profile?.invoiceFooter&&<p>{profile.invoiceFooter}</p>}</footer>
      </div>:<div className="billing-document-paper">
       <div className="billing-paper-brand"><span className="billing-paper-mark">G</span><div><strong>GEMHOUSE</strong><small>GEM & JEWELLERY</small></div><span className="billing-paper-kind">{selected.documentType==="quotation"?"QUOTATION":selected.source==="sale"?"PRODUCT INVOICE":"SERVICE INVOICE"}</span></div>
       <div className="billing-paper-meta"><div><span>DOCUMENT NUMBER</span><strong>{selected.documentNumber}</strong><span>ISSUE DATE</span><strong>{selected.issueDate}</strong><span>DUE DATE</span><strong>{selected.dueDate||"On agreement"}</strong></div><div><span>BILL TO</span><strong>{selected.customerName}</strong>{selected.customerCompany&&<strong>{selected.customerCompany}</strong>}{selected.customerAddress&&<span>{selected.customerAddress}</span>}{selected.customerEmail&&<span>{selected.customerEmail}</span>}{selected.customerPhone&&<span>{selected.customerPhone}</span>}</div></div>
@@ -375,7 +384,7 @@ export function BillingWorkspace(){
       {selected.terms&&<div className="billing-paper-terms"><strong>TERMS</strong><p>{selected.terms}</p></div>}
       {selected.notes&&<div className="billing-paper-terms"><strong>NOTES</strong><p>{selected.notes}</p></div>}
       {selected.documentType==="quotation"&&<p className="billing-quotation-note">This quotation is subject to acceptance and confirmation of the final work scope.</p>}
-      <footer>GEMHOUSE · Customer copy · All amounts are in {selected.currency} unless stated otherwise.</footer>
+      <footer><span>{profile?.businessName||"GEMHOUSE"} · Customer copy · All amounts are in {selected.currency} unless stated otherwise.</span>{profile?.taxRegistrationNumber&&<small>Tax registration: {profile.taxRegistrationNumber}</small>}{profile?.businessRegistrationNumber&&<small>Business registration: {profile.businessRegistrationNumber}</small>}{profile?.invoiceFooter&&<p>{profile.invoiceFooter}</p>}</footer>
      </div>}
     </div>
     {!selectedReceipt&&<div className="billing-payment-history">

@@ -44,7 +44,7 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
         description:"Payment for invoice "+sale.invoiceNumber,amount:String(v.amount),
         currency:sale.currency,exchangeRateToLkr:sale.exchangeRateToLkr,
         contactId:sale.customerId,saleId:sale.id,
-        paymentMethod:v.paymentMethod??null,reference:v.reference??null,notes:v.notes??null
+        paymentMethod:v.paymentMethod??null,reference:v.reference??receiptNumber,notes:v.notes??null
       }).returning();
       await tx.insert(auditEvents).values({
         userId:owner.id,entityType:"sale",entityId:sale.id,action:"payment_received",

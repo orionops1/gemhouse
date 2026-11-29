@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ClipboardList, Gem, History, Pencil, Plus, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+import {businessDate} from "@/lib/dates";
 
 type Item = {
   id:string;sku:string;name:string;itemType:string;gemstoneSpecies:string|null;variety:string|null;colour:string|null;
@@ -45,8 +46,8 @@ export function GemDossier({id}:{id:string}) {
   const [uploadType,setUploadType]=useState("photo");
   const [edit,setEdit]=useState<Record<string,string>>({});
   const [test,setTest]=useState({instrument:"refractometer",method:"",reading:"",observation:"",interpretation:"",confidence:"medium",reportReference:"",notes:""});
-  const [valuation,setValuation]=useState({valuationDate:new Date().toISOString().slice(0,10),basis:"market",currency:"LKR",amount:"",method:"",confidence:"medium",notes:""});
-  const [job,setJob]=useState({jobNumber:"",jobType:"cutting",serviceContactId:"",status:"planned",startedAt:new Date().toISOString().slice(0,10),inputWeightCt:"",outputWeightCt:"",temperatureC:"",durationHours:"",costLkr:"",currency:"LKR",treatmentDetails:"",notes:""});
+  const [valuation,setValuation]=useState({valuationDate:businessDate(),basis:"market",currency:"LKR",amount:"",method:"",confidence:"medium",notes:""});
+  const [job,setJob]=useState({jobNumber:"",jobType:"cutting",serviceContactId:"",status:"planned",startedAt:businessDate(),inputWeightCt:"",outputWeightCt:"",temperatureC:"",durationHours:"",costLkr:"",currency:"LKR",treatmentDetails:"",notes:""});
 
   async function refresh() {
     setLoading(true);setError("");

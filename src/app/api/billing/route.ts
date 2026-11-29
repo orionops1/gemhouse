@@ -6,7 +6,7 @@ import { auditEvents,billingDocuments,billingLines,billingPayments,cashEntries,c
 import { getOwner } from "@/lib/api/owner";
 
 export const dynamic="force-dynamic";
-const optionalDate=z.preprocess(value=>value===""||value===null?undefined:value,z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional());
+const optionalDate=z.preprocess(value=>value===""||value===null?undefined:value,z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional());
 const optionalText=(max:number)=>z.preprocess(value=>value===""||value===null?undefined:value,z.string().trim().max(max).optional());
 const lineSchema=z.object({
  lineType:z.enum(["service","gem","other"]).default("service"),
@@ -21,7 +21,7 @@ const schema=z.object({
  documentNumber:z.string().trim().min(3).max(60),
  customerId:z.string().uuid(),
  customerOrderId:z.preprocess(value=>value===""||value===null?undefined:value,z.string().uuid().optional()),
- issueDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+ issueDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
  dueDate:optionalDate,
  currency:z.enum(["LKR","USD","EUR","GBP","AED"]).default("LKR"),
  exchangeRateToLkr:z.coerce.number().finite().positive().max(100000000).default(1),
@@ -54,7 +54,7 @@ export async function GET(request:Request){
    .leftJoin(contacts,eq(billingDocuments.customerId,contacts.id))
    .leftJoin(customerOrders,eq(billingDocuments.customerOrderId,customerOrders.id))
    .where(eq(billingDocuments.userId,owner.id))
-   .orderBy(desc(billingDocuments.issueDate),desc(billingDocuments.createdAt)).limit(500);
+   .orderBy(desc(billingDocuments.issueDate),desc(billingDocuments.createdAt));
   const ids=rows.map(row=>row.id);
   const [lines,payments]=ids.length?await Promise.all([
    db.select().from(billingLines).where(and(eq(billingLines.userId,owner.id),inArray(billingLines.documentId,ids))).orderBy(billingLines.createdAt),

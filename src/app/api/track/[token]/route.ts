@@ -24,8 +24,9 @@ export async function GET(_request:Request,{params}:{params:Promise<{token:strin
   }).from(customerOrderUpdates).where(and(
    eq(customerOrderUpdates.userId,order.userId),eq(customerOrderUpdates.orderId,order.id),eq(customerOrderUpdates.customerVisible,true)
   )).orderBy(asc(customerOrderUpdates.createdAt));
+  const publicStatus=updates.length?updates[updates.length-1].status:"received";
   return Response.json({
-   order:{orderNumber:order.orderNumber,orderType:order.orderType,title:order.title,status:order.status,receivedAt:order.receivedAt,dueDate:order.dueDate},
+   order:{orderNumber:order.orderNumber,orderType:order.orderType,title:order.title,status:publicStatus,receivedAt:order.receivedAt,dueDate:order.dueDate},
    updates
   },{headers:{"Cache-Control":"no-store, max-age=0","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"no-referrer"}});
  }catch(e){console.error("Public order tracking read failed:",e);return Response.json({error:"tracking_temporarily_unavailable"},{status:503,headers:{"Cache-Control":"no-store"}});}

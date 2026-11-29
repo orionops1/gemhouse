@@ -8,7 +8,7 @@ export const dynamic="force-dynamic";
 const schema=z.object({
  receiptNumber:z.string().trim().min(3).max(60),
  amount:z.coerce.number().finite().positive().max(100000000000),
- paidAt:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+ paidAt:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
  paymentMethod:z.enum(["cash","bank_transfer","card","cheque","other"]).default("cash"),
  reference:z.string().trim().max(160).optional(),
  notes:z.string().trim().max(1000).optional()
@@ -47,7 +47,7 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
      .where(and(eq(customerOrders.id,document.customerOrderId),eq(customerOrders.userId,owner.id))).for("update").limit(1);
     if(order){
      orderDepositPaid=paid;
-     await tx.update(customerOrders).set({depositPaid:String(paid),quotedAmount:document.total,currency:document.currency,updatedAt:new Date()})
+     await tx.update(customerOrders).set({depositPaid:String(paid),quotedAmount:document.total,currency:document.currency,exchangeRateToLkr:document.exchangeRateToLkr,updatedAt:new Date()})
       .where(and(eq(customerOrders.id,order.id),eq(customerOrders.userId,owner.id)));
     }
    }

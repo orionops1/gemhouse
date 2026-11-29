@@ -1,8 +1,9 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { gemTests, inventoryItems, itemAttachments, itemValuations, processingJobOutputs, processingJobs, stockMovements } from "@/lib/db/schema";
-import { getOwner, recordAudit } from "@/lib/api/owner";
+import { getTransactionalDb } from "@/lib/db/transaction";
+import { auditEvents, gemTests, inventoryItems, itemAttachments, itemValuations, processingJobOutputs, processingJobs, stockMovements } from "@/lib/db/schema";
+import { getOwner } from "@/lib/api/owner";
 
 export const dynamic = "force-dynamic";
 
@@ -15,12 +16,11 @@ const numberField=(max=100000000000)=>z.preprocess(
 const patchSchema=z.object({
   sku:z.string().trim().min(2).max(40).optional(),
   name:z.string().trim().min(2).max(160).optional(),
-  itemType:z.enum(["gemstone","gem_parcel","jewellery","precious_metal","tool","workshop_material"]).optional(),
   gemstoneSpecies:textField(80),variety:textField(80),colour:textField(60),treatment:textField(120),
-  cutShape:textField(80),weightCt:numberField(100000),quantity:z.coerce.number().int().min(1).max(1000000).optional(),
+  cutShape:textField(80),
   unit:z.string().trim().min(1).max(20).optional(),
   ownershipType:z.enum(["business","customer","consignment"]).optional(),ownerName:textField(160),
-  location:textField(120),purchaseCostLkr:numberField(),askingPriceLkr:numberField(),notes:textField(5000),
+  location:textField(120),askingPriceLkr:numberField(),notes:textField(5000),
   form:textField(60),origin:textField(120),originEvidence:textField(1000),transparency:textField(60),
   clarityGrade:textField(60),cutStyle:textField(80),cutQuality:textField(80),
   lengthMm:numberField(10000),widthMm:numberField(10000),depthMm:numberField(10000),
@@ -75,8 +75,6 @@ export async function PATCH(request:Request,{params}:{params:Promise<{id:string}
     if(Object.keys(p).length===0) return Response.json({error:"empty_update"},{status:400});
     const update={
       ...p,
-      weightCt:p.weightCt===undefined?undefined:String(p.weightCt),
-      purchaseCostLkr:p.purchaseCostLkr===undefined?undefined:String(p.purchaseCostLkr),
       askingPriceLkr:p.askingPriceLkr===undefined?undefined:String(p.askingPriceLkr),
       lengthMm:p.lengthMm===undefined?undefined:String(p.lengthMm),
       widthMm:p.widthMm===undefined?undefined:String(p.widthMm),
@@ -84,13 +82,43 @@ export async function PATCH(request:Request,{params}:{params:Promise<{id:string}
       specificGravity:p.specificGravity===undefined?undefined:String(p.specificGravity),
       updatedAt:new Date()
     };
-    const [item]=await getDb().update(inventoryItems).set(update)
-      .where(and(eq(inventoryItems.id,id),eq(inventoryItems.userId,owner.id))).returning();
-    if(!item) return Response.json({error:"not_found"},{status:404});
-    await recordAudit(owner.id,"inventory_item",id,"updated",{fields:Object.keys(p)});
+    const item=await getTransactionalDb().transaction(async tx=>{
+      const [current]=await tx.select().from(inventoryItems)
+        .where(and(eq(inventoryItems.id,id),eq(inventoryItems.userId,owner.id))).for("update").limit(1);
+      if(!current)throw new Error("not_found");
+      const nextOwnership=p.ownershipType??current.ownershipType;
+      const nextOwnerName=p.ownerName!==undefined?p.ownerName:current.ownerName;
+      if(nextOwnership!=="business"&&!nextOwnerName?.trim())throw new Error("owner_name_required");
+      const [updated]=await tx.update(inventoryItems).set(update)
+        .where(and(eq(inventoryItems.id,id),eq(inventoryItems.userId,owner.id))).returning();
+      if(!updated)throw new Error("not_found");
+      if(p.location!==undefined&&p.location!==current.location){
+        await tx.insert(stockMovements).values({
+          userId:owner.id,itemId:id,movementType:"transfer",quantityChange:0,weightChangeCt:"0",
+          fromLocation:current.location,toLocation:updated.location,reference:current.sku,
+          notes:"Storage location updated from the gem dossier"
+        });
+      }
+      if((p.ownershipType!==undefined&&p.ownershipType!==current.ownershipType)||
+         (p.ownerName!==undefined&&p.ownerName!==current.ownerName)){
+        await tx.insert(stockMovements).values({
+          userId:owner.id,itemId:id,movementType:"ownership_change",quantityChange:0,weightChangeCt:"0",
+          fromLocation:current.location,toLocation:updated.location,reference:current.sku,
+          notes:"Ownership changed from "+current.ownershipType+(current.ownerName?" ("+current.ownerName+")":"")+
+            " to "+updated.ownershipType+(updated.ownerName?" ("+updated.ownerName+")":"")
+        });
+      }
+      await tx.insert(auditEvents).values({
+        userId:owner.id,entityType:"inventory_item",entityId:id,action:"updated",
+        details:{fields:Object.keys(p),sku:updated.sku}
+      });
+      return updated;
+    });
     return Response.json({item});
   } catch(error) {
     const message=error instanceof Error?error.message:"unknown_error";
+    if(message==="not_found")return Response.json({error:"not_found"},{status:404});
+    if(message==="owner_name_required")return Response.json({error:"owner_name_required"},{status:400});
     if(message.includes("inventory_items_user_sku_unique")) return Response.json({error:"duplicate_sku"},{status:409});
     console.error("Gem dossier update failed:",error);
     return Response.json({error:"inventory_update_failed"},{status:500});
@@ -103,12 +131,34 @@ export async function DELETE(request:Request,{params}:{params:Promise<{id:string
   const {id}=await params;
   if(!idSchema.safeParse(id).success) return Response.json({error:"invalid_id"},{status:400});
   try {
-    const [item]=await getDb().update(inventoryItems).set({status:"archived",updatedAt:new Date()})
-      .where(and(eq(inventoryItems.id,id),eq(inventoryItems.userId,owner.id))).returning();
-    if(!item) return Response.json({error:"not_found"},{status:404});
-    await recordAudit(owner.id,"inventory_item",id,"archived",{sku:item.sku,name:item.name});
-    return Response.json({ok:true,item});
+    const result=await getTransactionalDb().transaction(async tx=>{
+      const [current]=await tx.select().from(inventoryItems)
+        .where(and(eq(inventoryItems.id,id),eq(inventoryItems.userId,owner.id))).for("update").limit(1);
+      if(!current)throw new Error("not_found");
+      if(current.status==="in_processing")throw new Error("item_in_processing");
+      if(current.status==="archived")return {item:current,alreadyArchived:true};
+      if(!["sold","out_of_stock","processed"].includes(current.status)){
+        await tx.insert(stockMovements).values({
+          userId:owner.id,itemId:id,movementType:"archive",
+          quantityChange:-current.quantity,weightChangeCt:String(-Number(current.weightCt??0)),
+          fromLocation:current.location,toLocation:null,reference:current.sku,
+          notes:"Stock record archived and removed from active business holdings."
+        });
+      }
+      const [item]=await tx.update(inventoryItems).set({status:"archived",updatedAt:new Date()})
+        .where(and(eq(inventoryItems.id,id),eq(inventoryItems.userId,owner.id))).returning();
+      if(!item)throw new Error("not_found");
+      await tx.insert(auditEvents).values({
+        userId:owner.id,entityType:"inventory_item",entityId:id,action:"archived",
+        details:{sku:item.sku,name:item.name,previousStatus:current.status,quantityRemoved:current.quantity,weightRemovedCt:current.weightCt}
+      });
+      return {item,alreadyArchived:false};
+    });
+    return Response.json({ok:true,...result});
   } catch(error) {
+    const message=error instanceof Error?error.message:"unknown_error";
+    if(message==="not_found")return Response.json({error:"not_found"},{status:404});
+    if(message==="item_in_processing")return Response.json({error:"item_in_processing"},{status:409});
     console.error("Gem archive failed:",error);
     return Response.json({error:"inventory_archive_failed"},{status:500});
   }

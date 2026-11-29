@@ -22,7 +22,7 @@ export async function GET(request:Request) {
     const filters=[eq(contacts.userId,owner.id)];
     if(type && type!=="all") filters.push(eq(contacts.contactType,type));
     if(q) filters.push(or(ilike(contacts.name,`%${q}%`),ilike(contacts.company,`%${q}%`),ilike(contacts.phone,`%${q}%`))!);
-    const rows=await getDb().select().from(contacts).where(and(...filters)).orderBy(desc(contacts.updatedAt)).limit(500);
+    const rows=await getDb().select().from(contacts).where(and(...filters)).orderBy(desc(contacts.updatedAt));
     return Response.json({contacts:rows});
   } catch(error) {
     console.error("Contacts read failed:",error);

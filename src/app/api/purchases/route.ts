@@ -1,8 +1,8 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getTransactionalDb } from "@/lib/db/transaction";
-import { auditEvents, contacts, inventoryItems, purchaseLines, purchases, stockMovements, cashEntries } from "@/lib/db/schema";
+import { auditEvents, contacts, inventoryItems, purchaseLines, purchasePayments, purchases, stockMovements, cashEntries } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
 
 export const dynamic="force-dynamic";
@@ -27,6 +27,7 @@ const lineSchema=z.object({
   notes:optionalText(1000)
 }).strict().superRefine((v,ctx)=>{
   if(Boolean(v.itemId)===Boolean(v.newItem))ctx.addIssue({code:"custom",message:"Choose one existing item or enter a new item.",path:["itemId"]});
+  if(v.newItem?.itemType==="gemstone" && v.quantity!==1)ctx.addIssue({code:"custom",message:"An individual gemstone is one specimen record.",path:["quantity"]});
   if(v.newItem?.itemType==="gem_parcel" && (v.quantity!==1 || !v.weightCt || v.weightCt<=0))ctx.addIssue({code:"custom",message:"A gem parcel is one specimen record and needs a carat weight.",path:["weightCt"]});
 });
 const schema=z.object({
@@ -45,16 +46,24 @@ export async function GET(request:Request) {
   const owner=await getOwner(request);
   if(!owner)return Response.json({error:"unauthorized"},{status:401});
   try{
-    const rows=await getDb().select().from(purchases).where(eq(purchases.userId,owner.id)).orderBy(desc(purchases.purchasedAt)).limit(500);
+    const rows=await getDb().select().from(purchases).where(eq(purchases.userId,owner.id)).orderBy(desc(purchases.purchasedAt));
     const ids=rows.map(row=>row.id);
-    const lines=ids.length?await getDb().select({
-      id:purchaseLines.id,purchaseId:purchaseLines.purchaseId,itemId:inventoryItems.id,
-      sku:inventoryItems.sku,name:inventoryItems.name,quantity:purchaseLines.quantity,
-      weightCt:purchaseLines.weightCt,unitCost:purchaseLines.unitCost,lineTotal:purchaseLines.lineTotal,
-      notes:purchaseLines.notes
-    }).from(purchaseLines).innerJoin(inventoryItems,eq(purchaseLines.itemId,inventoryItems.id))
-      .where(and(eq(purchaseLines.userId,owner.id))):[];
-    return Response.json({purchases:rows.map(row=>({...row,lines:lines.filter(line=>line.purchaseId===row.id)}))});
+    const [lines,payments]=ids.length?await Promise.all([
+      getDb().select({
+        id:purchaseLines.id,purchaseId:purchaseLines.purchaseId,itemId:inventoryItems.id,
+        sku:inventoryItems.sku,name:inventoryItems.name,quantity:purchaseLines.quantity,
+        weightCt:purchaseLines.weightCt,unitCost:purchaseLines.unitCost,lineTotal:purchaseLines.lineTotal,
+        notes:purchaseLines.notes
+      }).from(purchaseLines).innerJoin(inventoryItems,eq(purchaseLines.itemId,inventoryItems.id))
+        .where(eq(purchaseLines.userId,owner.id)),
+      getDb().select().from(purchasePayments)
+        .where(and(eq(purchasePayments.userId,owner.id),inArray(purchasePayments.purchaseId,ids)))
+        .orderBy(desc(purchasePayments.paidAt),desc(purchasePayments.createdAt))
+    ]):[[],[]];
+    return Response.json({purchases:rows.map(row=>({...row,
+      lines:lines.filter(line=>line.purchaseId===row.id),
+      payments:payments.filter(payment=>payment.purchaseId===row.id)
+    }))});
   }catch(error){console.error("Purchases read failed:",error);return Response.json({error:"purchases_unavailable"},{status:503});}
 }
 
@@ -107,6 +116,7 @@ export async function POST(request:Request) {
           if(item.status==="archived")throw new Error("purchase_item_archived");
           if(item.ownershipType!=="business")throw new Error("purchase_non_business_item");
           if(!["in_stock","out_of_stock"].includes(item.status))throw new Error("purchase_item_not_available");
+          if(item.itemType==="gemstone" && (line.quantity!==1 || item.quantity>0))throw new Error("individual_gemstone_requires_new_record");
           if(item.itemType==="gem_parcel" && (line.quantity!==1 || !line.weightCt || line.weightCt<=0))throw new Error("parcel_purchase_requires_one_weighted_parcel");
           itemId=item.id;sku=item.sku;itemLocation=item.location;priorQuantity=item.quantity;isParcel=item.itemType==="gem_parcel";
           priorUnitCost=Number(item.purchaseCostLkr??0);priorWeight=Number(item.weightCt??0);
@@ -134,11 +144,19 @@ export async function POST(request:Request) {
         createdItems.push({id:itemId,sku});
       }
       if(v.amountPaid>0){
+        const receiptNumber="SUP-RCT-"+v.purchasedAt.replaceAll("-","")+"-"+purchase.id.slice(0,8).toUpperCase();
+        await tx.insert(purchasePayments).values({
+          userId:owner.id,purchaseId:purchase.id,
+          receiptNumber,
+          amount:String(v.amountPaid),currency:v.currency,paidAt:v.purchasedAt,
+          paymentMethod:v.paymentMethod??"cash",reference:v.reference??null,
+          notes:"Initial payment recorded with purchase.",createdAt:new Date()
+        });
         await tx.insert(cashEntries).values({
           userId:owner.id,entryType:"expense",category:"gem_purchase",entryDate:v.purchasedAt,
           description:"Purchase "+v.purchaseNumber,amount:String(v.amountPaid),currency:v.currency,
           exchangeRateToLkr:String(v.exchangeRateToLkr),contactId:v.supplierId??null,
-          purchaseId:purchase.id,paymentMethod:v.paymentMethod??null,reference:v.reference??null
+          purchaseId:purchase.id,paymentMethod:v.paymentMethod??null,reference:v.reference??receiptNumber
         });
       }
       await tx.insert(auditEvents).values({
@@ -152,7 +170,7 @@ export async function POST(request:Request) {
     const message=error instanceof Error?error.message:"unknown_error";
     if(message.includes("purchases_user_number_unique"))return Response.json({error:"duplicate_purchase_number"},{status:409});
     if(message==="purchase_supplier_not_found"||message==="purchase_item_not_found")return Response.json({error:message},{status:404});
-    if(message==="purchase_item_archived"||message==="purchase_item_not_available"||message==="purchase_non_business_item"||message==="parcel_purchase_requires_one_weighted_parcel")return Response.json({error:message},{status:400});
+    if(message==="purchase_item_archived"||message==="purchase_item_not_available"||message==="purchase_non_business_item"||message==="parcel_purchase_requires_one_weighted_parcel"||message==="individual_gemstone_requires_new_record")return Response.json({error:message},{status:400});
     console.error("Purchase create failed:",error);
     return Response.json({error:"purchase_create_failed"},{status:500});
   }

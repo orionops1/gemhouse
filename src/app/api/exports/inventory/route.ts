@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import {businessDate} from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { inventoryItems } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
@@ -29,7 +30,7 @@ export async function GET(request:Request) {
     ] as const;
     const lines=[columns.map(([label])=>escape(label)).join(",")];
     for(const row of rows)lines.push(columns.map(([,key])=>escape(row[key])).join(","));
-    const date=new Date().toISOString().slice(0,10);
+    const date=businessDate();
     return new Response("\uFEFF"+lines.join("\r\n"),{
       status:200,
       headers:{

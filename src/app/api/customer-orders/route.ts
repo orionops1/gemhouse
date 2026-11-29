@@ -2,9 +2,10 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getTransactionalDb } from "@/lib/db/transaction";
-import { auditEvents, contacts, customerOrderUpdates, customerOrders, inventoryItems } from "@/lib/db/schema";
+import { auditEvents, cashEntries, contacts, customerOrderUpdates, customerOrders, inventoryItems } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
 import { issueTrackingToken, trackingUrl } from "@/lib/order-tracking";
+import {businessDate} from "@/lib/dates";
 
 export const dynamic="force-dynamic";
 const orderTypes=["gem_cutting","heat_treatment","jewellery","bespoke_jewellery","repair","resizing","appraisal","other"] as const;
@@ -15,10 +16,19 @@ const schema=z.object({
   itemId:z.preprocess(v=>v===""||v===null?undefined:v,z.string().uuid().optional()),
   orderType:z.enum(orderTypes),title:z.string().trim().min(3).max(160),
   receivedAt:optionalDate,dueDate:optionalDate,currency:z.enum(["LKR","USD","EUR","GBP","AED"]).default("LKR"),
+  exchangeRateToLkr:z.coerce.number().finite().positive().max(100000000).default(1),
   quotedAmount:optionalAmount,depositPaid:z.coerce.number().finite().min(0).max(100000000000).default(0),
+  paymentMethod:z.enum(["cash","bank_transfer","card","cheque","other"]).default("cash"),
   whatsappConsent:z.boolean().default(false),
   internalNotes:z.preprocess(v=>v===""||v===null?undefined:v,z.string().trim().max(3000).optional())
-}).strict();
+}).strict().superRefine((value,ctx)=>{
+  if(value.quotedAmount!==undefined&&value.depositPaid>value.quotedAmount){
+    ctx.addIssue({code:"custom",path:["depositPaid"],message:"The initial advance cannot exceed the quoted amount."});
+  }
+  if(value.dueDate&&value.receivedAt&&value.dueDate<value.receivedAt){
+    ctx.addIssue({code:"custom",path:["dueDate"],message:"The estimated ready date cannot be before the received date."});
+  }
+});
 
 export async function GET(request:Request) {
   const owner=await getOwner(request); if(!owner)return Response.json({error:"unauthorized"},{status:401});
@@ -27,13 +37,13 @@ export async function GET(request:Request) {
     const rows=await db.select({
       id:customerOrders.id,orderNumber:customerOrders.orderNumber,orderType:customerOrders.orderType,title:customerOrders.title,
       status:customerOrders.status,receivedAt:customerOrders.receivedAt,dueDate:customerOrders.dueDate,currency:customerOrders.currency,
-      quotedAmount:customerOrders.quotedAmount,depositPaid:customerOrders.depositPaid,whatsappConsent:customerOrders.whatsappConsent,
+      quotedAmount:customerOrders.quotedAmount,depositPaid:customerOrders.depositPaid,exchangeRateToLkr:customerOrders.exchangeRateToLkr,whatsappConsent:customerOrders.whatsappConsent,
       trackingEnabled:customerOrders.trackingEnabled,trackingExpiresAt:customerOrders.trackingExpiresAt,
       internalNotes:customerOrders.internalNotes,createdAt:customerOrders.createdAt,updatedAt:customerOrders.updatedAt,
       customerId:contacts.id,customerName:contacts.name,customerPhone:contacts.phone,itemId:inventoryItems.id,itemName:inventoryItems.name,itemSku:inventoryItems.sku
     }).from(customerOrders).leftJoin(contacts,eq(customerOrders.contactId,contacts.id))
       .leftJoin(inventoryItems,eq(customerOrders.itemId,inventoryItems.id))
-      .where(eq(customerOrders.userId,owner.id)).orderBy(desc(customerOrders.updatedAt)).limit(500);
+      .where(eq(customerOrders.userId,owner.id)).orderBy(desc(customerOrders.updatedAt));
     const ids=rows.map(r=>r.id);
     const updates=ids.length?await db.select().from(customerOrderUpdates)
       .where(and(eq(customerOrderUpdates.userId,owner.id),inArray(customerOrderUpdates.orderId,ids)))
@@ -67,7 +77,8 @@ export async function POST(request:Request) {
     const order=await getTransactionalDb().transaction(async tx=>{
       const [created]=await tx.insert(customerOrders).values({
         userId:owner.id,contactId:v.contactId,itemId:v.itemId??null,orderNumber:v.orderNumber,orderType:v.orderType,title:v.title,
-        status:"received",receivedAt:v.receivedAt||now.toISOString().slice(0,10),dueDate:v.dueDate??null,currency:v.currency,
+        status:"received",receivedAt:v.receivedAt||businessDate(now),dueDate:v.dueDate??null,currency:v.currency,
+        exchangeRateToLkr:String(v.exchangeRateToLkr),
         quotedAmount:v.quotedAmount===undefined?null:String(v.quotedAmount),depositPaid:String(v.depositPaid),
         whatsappConsent:v.whatsappConsent,whatsappConsentAt:v.whatsappConsent?now:null,
         trackingEnabled:true,trackingTokenHash:token.hash,trackingTokenEncrypted:token.encrypted,trackingExpiresAt:expiresAt,
@@ -76,8 +87,17 @@ export async function POST(request:Request) {
       if(!created)throw new Error("order_create_failed");
       await tx.insert(customerOrderUpdates).values({userId:owner.id,orderId:created.id,status:"received",title:"Order received",
         message:"We have received your order. You can use this page to follow its progress.",customerVisible:true});
+      if(v.depositPaid>0){
+        await tx.insert(cashEntries).values({
+          userId:owner.id,entryType:"income",category:"operating_income",entryDate:created.receivedAt,
+          description:"Advance received for service order "+created.orderNumber,amount:String(v.depositPaid),
+          currency:v.currency,exchangeRateToLkr:String(v.exchangeRateToLkr),contactId:v.contactId,
+          paymentMethod:v.paymentMethod,reference:created.orderNumber,
+          notes:"Initial customer advance. Carried forward as an opening payment on the first service invoice."
+        });
+      }
       await tx.insert(auditEvents).values({userId:owner.id,entityType:"customer_order",entityId:created.id,action:"created",
-        details:{orderNumber:v.orderNumber,orderType:v.orderType,customerId:v.contactId}});
+        details:{orderNumber:v.orderNumber,orderType:v.orderType,customerId:v.contactId,depositPaid:v.depositPaid,currency:v.currency}});
       return created;
     });
     return Response.json({order,trackingUrl:trackingUrl(request,token.token),trackingExpiresAt:expiresAt.toISOString()},{status:201});

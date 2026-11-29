@@ -28,7 +28,7 @@ export async function PATCH(request:Request,{params}:{params:Promise<{id:string}
       const [source]=await tx.select().from(inventoryItems)
         .where(and(eq(inventoryItems.id,job.sourceItemId),eq(inventoryItems.userId,owner.id))).for("update").limit(1);
       if(!source)throw new Error("source_item_not_found");
-      const outputs=await tx.select({id:inventoryItems.id,sku:inventoryItems.sku})
+      const outputs=await tx.select({id:inventoryItems.id,sku:inventoryItems.sku,itemType:inventoryItems.itemType,quantity:inventoryItems.quantity,purchaseCostLkr:inventoryItems.purchaseCostLkr,outputWeightCt:processingJobOutputs.outputWeightCt,outputQuantity:processingJobOutputs.quantity})
         .from(processingJobOutputs).innerJoin(inventoryItems,eq(processingJobOutputs.itemId,inventoryItems.id))
         .where(and(eq(processingJobOutputs.jobId,job.id),eq(processingJobOutputs.userId,owner.id)));
       const sourceLocation=job.sourceLocation??source.location;
@@ -52,6 +52,19 @@ export async function PATCH(request:Request,{params}:{params:Promise<{id:string}
           const completed=v.status==="completed";
           const sourceProcessed=completed&&job.jobType==="cutting"&&outputs.length>0;
           const returnLocation=sourceLocation??null;
+          if(sourceProcessed){
+            if(outputs.some(output=>!output.outputWeightCt||Number(output.outputWeightCt)<=0))throw new Error("cutting_output_weights_required");
+            const sourceCost=Number(source.purchaseCostLkr??0)*(source.itemType==="gem_parcel"?1:source.quantity);
+            const totalOutputWeight=outputs.reduce((sum,output)=>sum+Number(output.outputWeightCt??0),0);
+            for(const output of outputs){
+              const allocatedCost=sourceCost*(Number(output.outputWeightCt)/totalOutputWeight);
+              const existingCost=Number(output.purchaseCostLkr??0)*(output.itemType==="gem_parcel"?1:output.quantity);
+              const combinedCost=existingCost+allocatedCost;
+              const storedCost=output.itemType==="gem_parcel"?combinedCost:combinedCost/Math.max(1,output.quantity);
+              await tx.update(inventoryItems).set({purchaseCostLkr:String(storedCost),costCurrency:"LKR"})
+                .where(and(eq(inventoryItems.id,output.id),eq(inventoryItems.userId,owner.id)));
+            }
+          }
           if(source.status==="in_processing"||job.status!=="planned"){
             await tx.insert(stockMovements).values({
               userId:owner.id,itemId:source.id,movementType:completed?(sourceProcessed?"processing_completed":"processing_return"):"processing_cancelled",
@@ -63,6 +76,7 @@ export async function PATCH(request:Request,{params}:{params:Promise<{id:string}
           }
           await tx.update(inventoryItems).set({
             status:sourceProcessed?"processed":"in_stock",location:returnLocation,
+            purchaseCostLkr:sourceProcessed?"0":undefined,
             weightCt:completed&&!sourceProcessed&&v.outputWeightCt!==undefined?String(v.outputWeightCt):undefined,
             updatedAt:new Date()
           }).where(and(eq(inventoryItems.id,source.id),eq(inventoryItems.userId,owner.id)));
@@ -94,7 +108,7 @@ export async function PATCH(request:Request,{params}:{params:Promise<{id:string}
   }catch(error){
     const message=error instanceof Error?error.message:"unknown_error";
     if(message==="processing_job_not_found"||message==="source_item_not_found")return Response.json({error:message},{status:404});
-    if(message==="processing_job_already_closed")return Response.json({error:message},{status:409});
+    if(message==="processing_job_already_closed"||message==="cutting_output_weights_required")return Response.json({error:message},{status:409});
     console.error("Processing job status update failed:",error);
     return Response.json({error:"processing_job_update_failed"},{status:500});
   }

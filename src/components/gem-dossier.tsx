@@ -12,14 +12,14 @@ type Item = {
   cutStyle:string|null;cutQuality:string|null;lengthMm:string|null;widthMm:string|null;depthMm:string|null;
   refractiveIndex:string|null;specificGravity:string|null;fluorescence:string|null;pleochroism:string|null;
   treatment:string|null;certificateLab:string|null;certificateNumber:string|null;certificateDate:string|null;
-  certificateStatus:string|null;microscopeNotes:string|null;spectroscopeNotes:string|null;acquiredAt:string|null;
+  certificateStatus:string|null;microscopeNotes:string|null;spectroscopeNotes:string|null;barcode:string|null;acquiredAt:string|null;
 };
 type Test = {id:string;testedAt:string;instrument:string;method:string|null;reading:string|null;observation:string;interpretation:string|null;confidence:string|null;reportReference:string|null;notes:string|null};
 type Valuation = {id:string;valuationDate:string;basis:string;currency:string;amount:string;method:string|null;confidence:string|null;valuer:string|null;notes:string|null};
 type Job = {id:string;jobNumber:string;jobType:string;status:string;startedAt:string|null;completedAt:string|null;inputWeightCt:string|null;outputWeightCt:string|null;yieldPercent:string|null;temperatureC:string|null;durationHours:string|null;costLkr:string|null;currency:string;treatmentDetails:string|null;notes:string|null;outputs?:{itemId:string;sku:string;name:string;outputWeightCt:string|null;quantity:number;notes:string|null}[]};
 type AvailableItem = {id:string;sku:string;name:string;weightCt:string|null};
 type Movement = {id:string;movementType:string;quantityChange:number;fromLocation:string|null;toLocation:string|null;reference:string|null;notes:string|null;createdAt:string};
-type Dossier = {item:Item;tests:Test[];valuations:Valuation[];processingJobs:Job[];attachments:{id:string;fileName:string;fileUrl:string;attachmentType:string;caption:string|null}[];movements:Movement[]};
+type Dossier = {item:Item;tests:Test[];valuations:Valuation[];processingJobs:Job[];attachments:{id:string;fileName:string;fileUrl:string;mimeType:string|null;attachmentType:string;caption:string|null}[];movements:Movement[]};
 type Tab = "Details" | "Gemology" | "Valuations" | "Processing" | "History" | "Files";
 const money = (value:string|number|null|undefined,currency="LKR") => value==null||value===""?"—":new Intl.NumberFormat("en-LK",{style:"currency",currency,maximumFractionDigits:2}).format(Number(value));
 const dateLabel = (value:string|null|undefined) => value?new Date(value).toLocaleDateString("en-LK",{year:"numeric",month:"short",day:"numeric"}):"—";

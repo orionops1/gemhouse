@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
+import {businessDate} from "@/lib/dates";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getTransactionalDb } from "@/lib/db/transaction";
@@ -76,13 +77,15 @@ export async function POST(request:Request) {
       const outputTotal=v.outputs.length>0&&v.outputs.every(output=>output.outputWeightCt!==undefined)
         ?v.outputs.reduce((sum,output)=>sum+(output.outputWeightCt??0),0):v.outputWeightCt;
       const inputWeight=v.inputWeightCt??(source.weightCt?Number(source.weightCt):undefined);
+      if(v.status==="completed"&&v.jobType==="cutting"&&inputWeight!==undefined&&outputTotal!==undefined&&outputTotal>inputWeight+0.0005)
+        throw new Error("cutting_output_exceeds_input");
       const yieldPercent=inputWeight&&outputTotal!==undefined&&outputTotal!==null
         ?Math.round((outputTotal/inputWeight)*100000)/1000:undefined;
       const [job]=await tx.insert(processingJobs).values({
         userId:owner.id,jobNumber:v.jobNumber,jobType:v.jobType,sourceItemId:v.sourceItemId,
         resultItemId:v.outputs[0]?.itemId??v.resultItemId??null,serviceContactId:v.serviceContactId??null,status:v.status,
         sourceLocation:source.location??null,serviceLocation,
-        startedAt:v.startedAt??null,completedAt:v.completedAt??(v.status==="completed"?new Date().toISOString().slice(0,10):null),
+        startedAt:v.startedAt??null,completedAt:v.completedAt??(v.status==="completed"?businessDate():null),
         inputWeightCt:inputWeight===undefined?null:String(inputWeight),
         outputWeightCt:outputTotal===undefined?null:String(outputTotal),
         yieldPercent:yieldPercent===undefined?null:String(yieldPercent),
@@ -166,7 +169,7 @@ export async function POST(request:Request) {
     const message=error instanceof Error?error.message:"unknown_error";
     if(["source_item_not_found","result_item_not_found","service_contact_not_found"].includes(message))return Response.json({error:message},{status:404});
     if(["source_item_not_available","result_item_not_available"].includes(message))return Response.json({error:message},{status:409});
-    if(["cutting_outputs_required","duplicate_output_item","result_stones_only_for_cutting","result_quantity_mismatch"].includes(message))return Response.json({error:message},{status:400});
+    if(["cutting_outputs_required","duplicate_output_item","result_stones_only_for_cutting","result_quantity_mismatch","cutting_output_exceeds_input"].includes(message))return Response.json({error:message},{status:400});
     if(message.includes("processing_jobs_user_number_unique"))return Response.json({error:"duplicate_job_number"},{status:409});
     console.error("Processing job create failed:",error);
     return Response.json({error:"processing_job_create_failed"},{status:500});

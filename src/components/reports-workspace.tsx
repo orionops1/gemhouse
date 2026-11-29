@@ -3,8 +3,8 @@ import {ReactNode,useEffect,useState} from "react";
 import Link from "next/link";
 import {ArrowLeft,ArrowRight,BarChart3,Boxes,CalendarDays,ChartNoAxesCombined,Coins,RefreshCw,ShieldCheck,TrendingUp} from "lucide-react";
 
-type Metrics={activeItemCount:number;totalPieces:number;totalWeightCt:number;stockValueLkr:number;salesValueLkr:number;purchasesValueLkr:number;grossProfitLkr:number;receivablesLkr:number;payablesLkr:number;cashIncomeLkr:number;cashExpenseLkr:number;netCashLkr:number;thirdPartyItemCount:number;averageProcessingYield:number;processingJobCount:number};
-type Payload={metrics:Metrics;inventoryByType:{type:string;count:number}[];ownership:{type:string;count:number}[];monthly:{month:string;salesLkr:number;purchasesLkr:number;cashInLkr:number;cashOutLkr:number;netCashLkr:number}[];recentItems:{id:string;sku:string;name:string;itemType:string;weightCt:string|null;status:string;ownershipType:string}[];recentSales:{invoiceNumber:string;soldAt:string;total:string;currency:string}[];recentPurchases:{purchaseNumber:string;purchasedAt:string;total:string;currency:string}[]};
+type Metrics={activeItemCount:number;totalPieces:number;totalWeightCt:number;stockValueLkr:number;salesValueLkr:number;serviceInvoiceValueLkr:number;purchasesValueLkr:number;grossProfitLkr:number;productReceivablesLkr:number;serviceReceivablesLkr:number;receivablesLkr:number;payablesLkr:number;cashIncomeLkr:number;cashExpenseLkr:number;netCashLkr:number;thirdPartyItemCount:number;averageProcessingYield:number;processingJobCount:number};
+type Payload={metrics:Metrics;inventoryByType:{type:string;count:number}[];ownership:{type:string;count:number}[];monthly:{month:string;salesLkr:number;serviceInvoicesLkr:number;purchasesLkr:number;cashInLkr:number;cashOutLkr:number;netCashLkr:number}[];recentItems:{id:string;sku:string;name:string;itemType:string;weightCt:string|null;status:string;ownershipType:string}[];recentSales:{invoiceNumber:string;soldAt:string;total:string;currency:string}[];recentPurchases:{purchaseNumber:string;purchasedAt:string;total:string;currency:string}[]};
 const fmt=(v:number)=>new Intl.NumberFormat("en-LK",{style:"currency",currency:"LKR",maximumFractionDigits:0}).format(v||0);
 const cap=(v:string)=>v.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
 const monthLabel=(v:string)=>new Date(v+"-01T00:00:00").toLocaleDateString("en-LK",{month:"short",year:"2-digit"});
@@ -17,7 +17,7 @@ export function ReportsWorkspace(){
  if(loading)return <main className="reports-page"><div className="table-state">Preparing your business overview…</div></main>;
  if(error||!data)return <main className="reports-page"><div className="dossier-error"><BarChart3 size={24}/><h2>Reports are unavailable</h2><p>{error||"No report data could be loaded."}</p><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Try again</button></div></main>;
  const m=data.metrics;
- const peak=Math.max(1,...data.monthly.flatMap(x=>[x.salesLkr,x.purchasesLkr]));
+ const peak=Math.max(1,...data.monthly.flatMap(x=>[x.salesLkr,x.serviceInvoicesLkr,x.purchasesLkr]));
  return <main className="reports-page">
   <div className="commerce-top"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Gemhouse overview</Link><span><ShieldCheck size={14}/> Owner financial overview</span></div>
   <header className="commerce-heading"><div className="commerce-icon"><ChartNoAxesCombined size={23}/></div><div><span className="eyebrow">BUSINESS INTELLIGENCE</span><h1>Reports & overview</h1><p>Inventory position, cash performance, outstanding balances and processing results.</p></div><div className="reports-header-actions"><a className="secondary-button" href="/api/exports/inventory">Inventory CSV</a><button className="secondary-button" onClick={()=>window.location.assign("/api/exports/backup")}>Download full backup</button><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button></div></header>
@@ -30,18 +30,18 @@ export function ReportsWorkspace(){
   </div>
   <div className="report-section-title"><h2>Trading performance</h2><span>All currencies converted using recorded exchange rates</span></div>
   <div className="report-metrics-grid">
-   <Metric label="TOTAL SALES" value={fmt(m.salesValueLkr)} icon={<TrendingUp size={17}/>}/>
-   <Metric label="TOTAL PURCHASES" value={fmt(m.purchasesValueLkr)} icon={<Boxes size={17}/>}/>
-   <Metric label="GROSS PROFIT AT SALE" value={fmt(m.grossProfitLkr)} icon={<Coins size={17}/>} sub="Sales less recorded cost basis"/>
-   <Metric label="PROCESSING YIELD" value={m.processingJobCount?m.averageProcessingYield.toFixed(1)+"%":"—"} icon={<ChartNoAxesCombined size={17}/>} sub={m.processingJobCount+" recorded jobs"}/>
+   <Metric label="PRODUCT SALES" value={fmt(m.salesValueLkr)} icon={<TrendingUp size={17}/>}/>
+   <Metric label="SERVICE INVOICES" value={fmt(m.serviceInvoiceValueLkr)} icon={<Coins size={17}/>} sub="Cutting, treatment and jewellery work"/>
+   <Metric label="STOCK PURCHASES" value={fmt(m.purchasesValueLkr)} icon={<Boxes size={17}/>}/>
+   <Metric label="GROSS PRODUCT PROFIT" value={fmt(m.grossProfitLkr)} icon={<Coins size={17}/>} sub="After sales discounts; excludes tax"/>
   </div>
   <div className="report-split">
-   <section className="report-card"><div className="report-card-heading"><div><h3>Receivables & payables</h3><p>Outstanding balances across recorded documents</p></div></div><div className="report-balance-row"><span>Customer receivables</span><strong>{fmt(m.receivablesLkr)}</strong></div><div className="report-balance-row"><span>Supplier payables</span><strong>{fmt(m.payablesLkr)}</strong></div></section>
+   <section className="report-card"><div className="report-card-heading"><div><h3>Receivables & payables</h3><p>Outstanding balances across recorded documents</p></div></div><div className="report-balance-row"><span>Customer receivables · total</span><strong>{fmt(m.receivablesLkr)}</strong></div><div className="report-balance-row"><span>Product invoices</span><strong>{fmt(m.productReceivablesLkr)}</strong></div><div className="report-balance-row"><span>Service invoices</span><strong>{fmt(m.serviceReceivablesLkr)}</strong></div><div className="report-balance-row"><span>Supplier payables</span><strong>{fmt(m.payablesLkr)}</strong></div></section>
    <section className="report-card"><div className="report-card-heading"><div><h3>Cash flow position</h3><p>From cashbook entries, including sale and purchase payments</p></div></div><div className="report-balance-row"><span>Total cash in</span><strong className="positive-value">{fmt(m.cashIncomeLkr)}</strong></div><div className="report-balance-row"><span>Total cash out</span><strong className="negative-value">{fmt(m.cashExpenseLkr)}</strong></div><div className="report-balance-total"><span>Net cash movement</span><strong>{fmt(m.netCashLkr)}</strong></div></section>
   </div>
   <section className="report-card report-monthly"><div className="report-card-heading"><div><h3>Monthly trading activity</h3><p>Last six calendar months · values normalised to LKR</p></div><CalendarDays size={17}/></div>
-   <div className="report-legend"><span className="legend-sales">Sales</span><span className="legend-purchases">Purchases</span></div>
-   <div className="report-month-chart">{data.monthly.map(row=><div className="report-month-column" key={row.month}><div className="report-month-bars"><div className="report-bar report-bar-sales" style={{height:Math.max(2,row.salesLkr/peak*100)+"%"}} title={"Sales "+fmt(row.salesLkr)}/><div className="report-bar report-bar-purchase" style={{height:Math.max(2,row.purchasesLkr/peak*100)+"%"}} title={"Purchases "+fmt(row.purchasesLkr)}/></div><span>{monthLabel(row.month)}</span></div>)}</div>
+   <div className="report-legend"><span className="legend-sales">Product sales</span><span className="legend-service">Service invoices</span><span className="legend-purchases">Purchases</span></div>
+   <div className="report-month-chart">{data.monthly.map(row=><div className="report-month-column" key={row.month}><div className="report-month-bars"><div className="report-bar report-bar-sales" style={{height:Math.max(2,row.salesLkr/peak*100)+"%"}} title={"Product sales "+fmt(row.salesLkr)}/><div className="report-bar report-bar-service" style={{height:Math.max(2,row.serviceInvoicesLkr/peak*100)+"%"}} title={"Service invoices "+fmt(row.serviceInvoicesLkr)}/><div className="report-bar report-bar-purchase" style={{height:Math.max(2,row.purchasesLkr/peak*100)+"%"}} title={"Purchases "+fmt(row.purchasesLkr)}/></div><span>{monthLabel(row.month)}</span></div>)}</div>
   </section>
   <div className="report-split">
    <section className="report-card"><div className="report-card-heading"><div><h3>Stock by record type</h3><p>Count of active inventory records</p></div></div>{data.inventoryByType.length===0?<p className="report-empty">No active stock records.</p>:data.inventoryByType.map(row=><div className="report-share-row" key={row.type}><span>{cap(row.type)}</span><strong>{row.count}</strong></div>)}</section>

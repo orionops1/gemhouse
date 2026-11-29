@@ -179,6 +179,22 @@ export const saleLines = pgTable("sale_lines", {
   lineTotal:numeric("line_total",{precision:16,scale:2}).notNull(), notes:text("notes"), createdAt:timestamp("created_at").notNull().defaultNow()
 }, t=>[index("sale_lines_user_sale_idx").on(t.userId,t.saleId),index("sale_lines_item_idx").on(t.itemId)]);
 
+export const purchasePayments = pgTable("purchase_payments", {
+  id:uuid("id").defaultRandom().primaryKey(),
+  userId:text("user_id").notNull().references(()=>user.id,{onDelete:"cascade"}),
+  purchaseId:uuid("purchase_id").notNull().references(()=>purchases.id,{onDelete:"cascade"}),
+  receiptNumber:text("receipt_number").notNull(),
+  amount:numeric("amount",{precision:16,scale:2}).notNull(),
+  currency:text("currency").notNull().default("LKR"),
+  paidAt:date("paid_at").notNull(),
+  paymentMethod:text("payment_method").notNull().default("cash"),
+  reference:text("reference"),notes:text("notes"),
+  createdAt:timestamp("created_at").notNull().defaultNow()
+}, t=>[
+  uniqueIndex("purchase_payments_user_receipt_unique").on(t.userId,t.receiptNumber),
+  index("purchase_payments_user_purchase_idx").on(t.userId,t.purchaseId,t.paidAt)
+]);
+
 export const salePayments = pgTable("sale_payments", {
   id:uuid("id").defaultRandom().primaryKey(),
   userId:text("user_id").notNull().references(()=>user.id,{onDelete:"cascade"}),
@@ -194,6 +210,23 @@ export const salePayments = pgTable("sale_payments", {
 }, t=>[
   uniqueIndex("sale_payments_user_receipt_unique").on(t.userId,t.receiptNumber),
   index("sale_payments_user_sale_idx").on(t.userId,t.saleId,t.paidAt)
+]);
+
+export const businessSettings = pgTable("business_settings", {
+  id:uuid("id").defaultRandom().primaryKey(),
+  userId:text("user_id").notNull().references(()=>user.id,{onDelete:"cascade"}),
+  businessName:text("business_name").notNull().default("Gemhouse"),
+  registeredName:text("registered_name"),
+  businessRegistrationNumber:text("business_registration_number"),
+  taxRegistrationNumber:text("tax_registration_number"),
+  address:text("address"),
+  phone:text("phone"),
+  email:text("email"),
+  website:text("website"),
+  invoiceFooter:text("invoice_footer"),
+  updatedAt:timestamp("updated_at").notNull().defaultNow()
+}, t=>[
+  uniqueIndex("business_settings_user_unique").on(t.userId)
 ]);
 
 export const cashEntries = pgTable("cash_entries", {
@@ -220,7 +253,9 @@ export const customerOrders = pgTable("customer_orders", {
   itemId:uuid("item_id").references(()=>inventoryItems.id,{onDelete:"set null"}),
   orderNumber:text("order_number").notNull(), orderType:text("order_type").notNull(), title:text("title").notNull(),
   status:text("status").notNull().default("received"), receivedAt:date("received_at").notNull(), dueDate:date("due_date"),
-  currency:text("currency").notNull().default("LKR"), quotedAmount:numeric("quoted_amount",{precision:16,scale:2}),
+  currency:text("currency").notNull().default("LKR"),
+  exchangeRateToLkr:numeric("exchange_rate_to_lkr",{precision:14,scale:6}).notNull().default("1"),
+  quotedAmount:numeric("quoted_amount",{precision:16,scale:2}),
   depositPaid:numeric("deposit_paid",{precision:16,scale:2}).notNull().default("0"),
   whatsappConsent:boolean("whatsapp_consent").notNull().default(false), whatsappConsentAt:timestamp("whatsapp_consent_at"),
   trackingEnabled:boolean("tracking_enabled").notNull().default(false), trackingTokenHash:text("tracking_token_hash"),

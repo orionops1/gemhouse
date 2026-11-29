@@ -1,7 +1,8 @@
 import { and, desc, eq, ne } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { cashEntries, inventoryItems, itemValuations, processingJobs, purchaseLines, purchases, saleLines, sales } from "@/lib/db/schema";
+import { billingDocuments, cashEntries, inventoryItems, itemValuations, processingJobs, purchaseLines, purchases, saleLines, sales } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
+import {businessDate} from "@/lib/dates";
 
 export const dynamic="force-dynamic";
 
@@ -13,13 +14,15 @@ export async function GET(request:Request) {
   if(!owner)return Response.json({error:"unauthorized"},{status:401});
   try{
     const db=getDb();
-    const [items,purchaseRows,saleRows,entries,jobs,valuations]=await Promise.all([
-      db.select().from(inventoryItems).where(eq(inventoryItems.userId,owner.id)).limit(5000),
-      db.select().from(purchases).where(eq(purchases.userId,owner.id)).orderBy(desc(purchases.purchasedAt)).limit(1000),
-      db.select().from(sales).where(eq(sales.userId,owner.id)).orderBy(desc(sales.soldAt)).limit(1000),
-      db.select().from(cashEntries).where(eq(cashEntries.userId,owner.id)).orderBy(desc(cashEntries.entryDate)).limit(3000),
-      db.select().from(processingJobs).where(eq(processingJobs.userId,owner.id)).orderBy(desc(processingJobs.createdAt)).limit(1000),
-      db.select().from(itemValuations).where(eq(itemValuations.userId,owner.id)).orderBy(desc(itemValuations.valuationDate)).limit(2000)
+    const [items,purchaseRows,saleRows,entries,jobs,valuations,serviceInvoices]=await Promise.all([
+      db.select().from(inventoryItems).where(eq(inventoryItems.userId,owner.id)),
+      db.select().from(purchases).where(eq(purchases.userId,owner.id)).orderBy(desc(purchases.purchasedAt)),
+      db.select().from(sales).where(eq(sales.userId,owner.id)).orderBy(desc(sales.soldAt)),
+      db.select().from(cashEntries).where(eq(cashEntries.userId,owner.id)).orderBy(desc(cashEntries.entryDate),desc(cashEntries.createdAt)),
+      db.select().from(processingJobs).where(eq(processingJobs.userId,owner.id)).orderBy(desc(processingJobs.createdAt)),
+      db.select().from(itemValuations).where(eq(itemValuations.userId,owner.id)).orderBy(desc(itemValuations.valuationDate)),
+      db.select().from(billingDocuments).where(and(eq(billingDocuments.userId,owner.id),eq(billingDocuments.documentType,"invoice"),ne(billingDocuments.status,"void")))
+        .orderBy(desc(billingDocuments.issueDate))
     ]);
     const activeItems=items.filter(item=>!["archived","sold","out_of_stock","processed"].includes(item.status));
     const stockValueLkr=activeItems.filter(item=>item.ownershipType==="business").reduce((sum,item)=>{
@@ -28,22 +31,28 @@ export async function GET(request:Request) {
     },0);
     const salesValueLkr=saleRows.reduce((sum,row)=>sum+toLkr(row.total,row.exchangeRateToLkr),0);
     const purchasesValueLkr=purchaseRows.reduce((sum,row)=>sum+toLkr(row.total,row.exchangeRateToLkr),0);
-    const receivablesLkr=saleRows.reduce((sum,row)=>sum+toLkr(Math.max(0,Number(row.total)-Number(row.amountPaid)),row.exchangeRateToLkr),0);
+    const productReceivablesLkr=saleRows.reduce((sum,row)=>sum+toLkr(Math.max(0,Number(row.total)-Number(row.amountPaid)),row.exchangeRateToLkr),0);
+    const serviceReceivablesLkr=serviceInvoices.reduce((sum,row)=>sum+toLkr(Math.max(0,Number(row.total)-Number(row.amountPaid)),row.exchangeRateToLkr),0);
+    const receivablesLkr=productReceivablesLkr+serviceReceivablesLkr;
+    const serviceInvoiceValueLkr=serviceInvoices.reduce((sum,row)=>sum+toLkr(row.total,row.exchangeRateToLkr),0);
     const payablesLkr=purchaseRows.reduce((sum,row)=>sum+toLkr(Math.max(0,Number(row.total)-Number(row.amountPaid)),row.exchangeRateToLkr),0);
     const incomeLkr=entries.filter(row=>row.entryType==="income").reduce((sum,row)=>sum+toLkr(row.amount,row.exchangeRateToLkr),0);
     const expenseLkr=entries.filter(row=>row.entryType==="expense").reduce((sum,row)=>sum+toLkr(row.amount,row.exchangeRateToLkr),0);
     const [saleLineRows,purchaseLineRows]=await Promise.all([
       db.select({saleId:saleLines.saleId,lineTotal:saleLines.lineTotal,costAtSale:saleLines.costAtSale})
-        .from(saleLines).where(eq(saleLines.userId,owner.id)).limit(5000),
+        .from(saleLines).where(eq(saleLines.userId,owner.id)),
       db.select({purchaseId:purchaseLines.purchaseId,lineTotal:purchaseLines.lineTotal})
-        .from(purchaseLines).where(eq(purchaseLines.userId,owner.id)).limit(5000)
+        .from(purchaseLines).where(eq(purchaseLines.userId,owner.id))
     ]);
     const salesById=new Map(saleRows.map(row=>[row.id,row]));
     const grossProfitLkr=saleLineRows.reduce((sum,line)=>{
       const sale=salesById.get(line.saleId);
-      return sale?sum+(Number(line.lineTotal)-Number(line.costAtSale))*Number(sale.exchangeRateToLkr):sum;
+      if(!sale)return sum;
+      const netFactor=Number(sale.subtotal)>0
+        ?Math.max(0,(Number(sale.subtotal)-Number(sale.discount||0))/Number(sale.subtotal)):1;
+      return sum+(Number(line.lineTotal)*netFactor-Number(line.costAtSale))*Number(sale.exchangeRateToLkr);
     },0);
-    const averageYieldRows=jobs.filter(job=>job.yieldPercent!==null);
+    const averageYieldRows=jobs.filter(job=>job.status==="completed"&&job.yieldPercent!==null);
     const averageYield=averageYieldRows.length
       ?averageYieldRows.reduce((sum,job)=>sum+Number(job.yieldPercent),0)/averageYieldRows.length:0;
     const inventoryByType=Object.entries(activeItems.reduce<Record<string,number>>((acc,item)=>{
@@ -52,18 +61,21 @@ export async function GET(request:Request) {
     const ownership=Object.entries(activeItems.reduce<Record<string,number>>((acc,item)=>{
       acc[item.ownershipType]=(acc[item.ownershipType]??0)+1;return acc;
     },{})).map(([type,count])=>({type,count}));
-    const today=new Date();
+    const [businessYear,businessMonth]=businessDate().split("-").map(Number);
     const sixMonths=Array.from({length:6},(_,i)=>{
-      const d=new Date(today.getFullYear(),today.getMonth()-(5-i),1);
-      return d.toISOString().slice(0,7);
+      const offset=businessYear*12+(businessMonth-1)-(5-i);
+      const year=Math.floor(offset/12);
+      const month=String(offset%12+1).padStart(2,"0");
+      return String(year)+"-"+month;
     });
     const monthly=sixMonths.map(month=>{
       const inRows=entries.filter(row=>monthKey(row.entryDate)===month);
       const saleTotal=saleRows.filter(row=>monthKey(row.soldAt)===month).reduce((sum,row)=>sum+toLkr(row.total,row.exchangeRateToLkr),0);
+      const serviceTotal=serviceInvoices.filter(row=>monthKey(row.issueDate)===month).reduce((sum,row)=>sum+toLkr(row.total,row.exchangeRateToLkr),0);
       const purchaseTotal=purchaseRows.filter(row=>monthKey(row.purchasedAt)===month).reduce((sum,row)=>sum+toLkr(row.total,row.exchangeRateToLkr),0);
       const cashIn=inRows.filter(row=>row.entryType==="income").reduce((sum,row)=>sum+toLkr(row.amount,row.exchangeRateToLkr),0);
       const cashOut=inRows.filter(row=>row.entryType==="expense").reduce((sum,row)=>sum+toLkr(row.amount,row.exchangeRateToLkr),0);
-      return {month,salesLkr:saleTotal,purchasesLkr:purchaseTotal,cashInLkr:cashIn,cashOutLkr:cashOut,netCashLkr:cashIn-cashOut};
+      return {month,salesLkr:saleTotal,serviceInvoicesLkr:serviceTotal,purchasesLkr:purchaseTotal,cashInLkr:cashIn,cashOutLkr:cashOut,netCashLkr:cashIn-cashOut};
     });
     const recentValues=valuations.reduce<typeof valuations>((acc,value)=>{
       if(!acc.some(existing=>existing.itemId===value.itemId))acc.push(value);
@@ -75,8 +87,9 @@ export async function GET(request:Request) {
       metrics:{
         activeItemCount:activeItems.length,totalPieces:activeItems.reduce((sum,item)=>sum+item.quantity,0),
         totalWeightCt:activeItems.reduce((sum,item)=>sum+Number(item.weightCt??0),0),
-        stockValueLkr,salesValueLkr,purchasesValueLkr,grossProfitLkr,
-        receivablesLkr,payablesLkr,cashIncomeLkr:incomeLkr,cashExpenseLkr:expenseLkr,netCashLkr:incomeLkr-expenseLkr,
+        stockValueLkr,salesValueLkr,serviceInvoiceValueLkr,purchasesValueLkr,grossProfitLkr,
+        productReceivablesLkr,serviceReceivablesLkr,receivablesLkr,payablesLkr,
+        cashIncomeLkr:incomeLkr,cashExpenseLkr:expenseLkr,netCashLkr:incomeLkr-expenseLkr,
         thirdPartyItemCount:activeItems.filter(item=>item.ownershipType!=="business").length,
         averageProcessingYield:averageYield,processingJobCount:jobs.length
       },

@@ -1,8 +1,9 @@
 import { and, desc, eq, ilike, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { inventoryItems, stockMovements } from "@/lib/db/schema";
-import { getOwner, recordAudit } from "@/lib/api/owner";
+import { getTransactionalDb } from "@/lib/db/transaction";
+import { auditEvents, inventoryItems, stockMovements } from "@/lib/db/schema";
+import { getOwner } from "@/lib/api/owner";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,17 @@ const itemSchema = z.object({
   costCurrency:z.string().trim().min(3).max(3).default("LKR"),
   askingCurrency:z.string().trim().min(3).max(3).default("LKR"),
   acquiredAt:optionalDate
+}).superRefine((value,ctx)=>{
+  if(value.itemType==="gemstone"&&value.quantity!==1){
+    ctx.addIssue({code:"custom",path:["quantity"],message:"An individual gemstone is one specimen record."});
+  }
+  if(value.itemType==="gem_parcel"){
+    if(value.quantity!==1)ctx.addIssue({code:"custom",path:["quantity"],message:"A gem parcel must be one inventory record."});
+    if(value.weightCt===undefined||value.weightCt<=0)ctx.addIssue({code:"custom",path:["weightCt"],message:"Enter a positive parcel carat weight."});
+  }
+  if(value.ownershipType!=="business"&&!value.ownerName?.trim()){
+    ctx.addIssue({code:"custom",path:["ownerName"],message:"Record the customer or consignor who owns this stock."});
+  }
 });
 
 function nullable<T extends Record<string, unknown>>(value: T) {
@@ -105,18 +117,25 @@ export async function POST(request:Request) {
       certificateStatus:value.certificateStatus, barcode:value.barcode,
       acquiredAt:value.acquiredAt
     });
-    const [item]=await getDb().insert(inventoryItems).values({
-      userId:owner.id,sku:value.sku,name:value.name,itemType:value.itemType,
-      quantity:value.quantity,unit:value.unit,ownershipType:value.ownershipType,
-      costCurrency:value.costCurrency,askingCurrency:value.askingCurrency,
-      ...optional
-    }).returning();
-    if(!item) return Response.json({error:"inventory_create_failed"},{status:500});
-    await getDb().insert(stockMovements).values({
-      userId:owner.id,itemId:item.id,movementType:"opening_balance",quantityChange:item.quantity,weightChangeCt:item.weightCt??"0",
-      toLocation:item.location,reference:item.sku,notes:"Initial stock record"
+    const item=await getTransactionalDb().transaction(async tx=>{
+      const [created]=await tx.insert(inventoryItems).values({
+        userId:owner.id,sku:value.sku,name:value.name,itemType:value.itemType,
+        quantity:value.quantity,unit:value.unit,ownershipType:value.ownershipType,
+        costCurrency:value.costCurrency,askingCurrency:value.askingCurrency,
+        ...optional
+      }).returning();
+      if(!created)throw new Error("inventory_create_failed");
+      await tx.insert(stockMovements).values({
+        userId:owner.id,itemId:created.id,movementType:"opening_balance",quantityChange:created.quantity,
+        weightChangeCt:created.weightCt??"0",toLocation:created.location,reference:created.sku,
+        notes:"Initial stock record"
+      });
+      await tx.insert(auditEvents).values({
+        userId:owner.id,entityType:"inventory_item",entityId:created.id,action:"created",
+        details:{sku:created.sku,name:created.name,itemType:created.itemType,ownershipType:created.ownershipType}
+      });
+      return created;
     });
-    await recordAudit(owner.id,"inventory_item",item.id,"created",{sku:item.sku,name:item.name,itemType:item.itemType});
     return Response.json({item},{status:201});
   } catch(error) {
     const message=error instanceof Error?error.message:"unknown_error";

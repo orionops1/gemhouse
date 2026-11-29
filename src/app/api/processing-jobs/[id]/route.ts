@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import {businessDate} from "@/lib/dates";
 import { z } from "zod";
 import { getTransactionalDb } from "@/lib/db/transaction";
 import { auditEvents, inventoryItems, processingJobOutputs, processingJobs, stockMovements } from "@/lib/db/schema";
@@ -34,6 +35,10 @@ export async function PATCH(request:Request,{params}:{params:Promise<{id:string}
       const sourceLocation=job.sourceLocation??source.location;
       const serviceLocation=job.serviceLocation??"Offsite processing";
       const isActive=["in_progress","awaiting_return"].includes(v.status);
+      const measuredInput=Number(job.inputWeightCt??source.weightCt??0);
+      const measuredOutput=outputs.reduce((sum,output)=>sum+Number(output.outputWeightCt??0),0);
+      if(v.status==="completed"&&job.jobType==="cutting"&&outputs.length>0&&measuredInput>0&&measuredOutput>measuredInput+0.0005)
+        throw new Error("cutting_output_exceeds_input");
       if(job.jobType!=="testing"){
         if(isActive){
           if(source.status!=="in_processing"){
@@ -97,7 +102,7 @@ export async function PATCH(request:Request,{params}:{params:Promise<{id:string}
       const [updated]=await tx.update(processingJobs).set({
         status:v.status,
         outputWeightCt:v.outputWeightCt===undefined?job.outputWeightCt:String(v.outputWeightCt),
-        completedAt:v.status==="completed"?new Date().toISOString().slice(0,10):job.completedAt,
+        completedAt:v.status==="completed"?businessDate():job.completedAt,
         notes:v.notes??job.notes,updatedAt:new Date()
       }).where(and(eq(processingJobs.id,job.id),eq(processingJobs.userId,owner.id))).returning();
       await tx.insert(auditEvents).values({
@@ -110,7 +115,7 @@ export async function PATCH(request:Request,{params}:{params:Promise<{id:string}
   }catch(error){
     const message=error instanceof Error?error.message:"unknown_error";
     if(message==="processing_job_not_found"||message==="source_item_not_found")return Response.json({error:message},{status:404});
-    if(message==="processing_job_already_closed"||message==="cutting_output_weights_required")return Response.json({error:message},{status:409});
+    if(message==="processing_job_already_closed"||message==="cutting_output_weights_required"||message==="cutting_output_exceeds_input")return Response.json({error:message},{status:409});
     console.error("Processing job status update failed:",error);
     return Response.json({error:"processing_job_update_failed"},{status:500});
   }

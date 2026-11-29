@@ -8,12 +8,13 @@ Gemhouse manages individual gemstones, gemstone parcels, finished jewellery, pre
 
 ## Current foundation
 
-- Responsive Next.js dashboard
-- Owner sign-up and email/password sign-in
-- Protected inventory list and create API
-- SKU uniqueness per workspace
-- Gemstone attributes, quantity, ownership, storage location, and LKR acquisition/asking price fields
-- Initial PostgreSQL schema for authentication, inventory, contacts, and stock movements
+- Owner-only dashboard, inventory dossiers, gemology observations, valuation history and private specimen files
+- Specimen-level gemstone and parcel stock records, with custody, ownership, location and stock-movement history
+- Purchases, sales, service orders, cutting/heat-treatment processing and result-stone traceability
+- Central customer billing register for product invoices, service quotations/invoices, balances and payment receipts
+- Supplier payment vouchers and customer payment receipts, linked to the Cashbook
+- Owner-only business identity settings for customer-facing invoices and receipts
+- Reports, private backups, customer-visible order tracking and consent-controlled WhatsApp updates
 - Vercel deployment connected to GitHub
 
 ## Stack
@@ -26,7 +27,7 @@ Gemhouse manages individual gemstones, gemstone parcels, finished jewellery, pre
 
 ## Billing and customer payments
 
-The Billing workspace is the combined register for product invoices and service quotations/invoices. Product sales are created in Sales so inventory and Cashbook entries are recorded once, then appear in Billing for customer details, printing, collections and receipts. Service invoices cover cutting, heat treatment, repairs, resizing, valuation and jewellery work. Linked service-order deposits are carried into the first invoice. New payments are added to the Cashbook automatically.
+The Billing workspace is the combined register for product invoices and service quotations/invoices. Product sales are created in Sales so inventory and Cashbook entries are recorded once, then appear in Billing for customer details, printing, collections and receipts. Service invoices cover cutting, heat treatment, repairs, resizing, valuation and jewellery work. Linked service-order advances are carried into the first invoice without double-counting Cashbook income. Supplier purchase payments and later instalments have their own numbered payment vouchers. Configure your trading/legal name, contact details, registration identifiers and invoice footer under Business settings.
 
 See [docs/billing-system.md](docs/billing-system.md) for the billing workflow and document rules.
 

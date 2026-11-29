@@ -34,11 +34,11 @@ export async function GET(request:Request) {
   const owner=await getOwner(request);
   if(!owner)return Response.json({error:"unauthorized"},{status:401});
   try{
-    const rows=await getDb().select().from(sales).where(eq(sales.userId,owner.id)).orderBy(desc(sales.soldAt)).limit(500);
+    const rows=await getDb().select().from(sales).where(eq(sales.userId,owner.id)).orderBy(desc(sales.soldAt));
     const [lines,payments]=rows.length?await Promise.all([
       getDb().select({
         id:saleLines.id,saleId:saleLines.saleId,itemId:inventoryItems.id,sku:inventoryItems.sku,
-        name:inventoryItems.name,unit:inventoryItems.unit,quantity:saleLines.quantity,weightCt:saleLines.weightCt,
+        name:inventoryItems.name,unit:inventoryItems.unit,quantity:saleLines.quantity,weightCt:saleLines.weightCt,itemWeightCt:inventoryItems.weightCt,
         unitPrice:saleLines.unitPrice,costAtSale:saleLines.costAtSale,lineTotal:saleLines.lineTotal,notes:saleLines.notes
       }).from(saleLines).innerJoin(inventoryItems,eq(saleLines.itemId,inventoryItems.id))
         .where(eq(saleLines.userId,owner.id)),
@@ -90,6 +90,7 @@ export async function POST(request:Request) {
         if(!item)throw new Error("sale_item_not_found");
         if(item.status!=="in_stock" && item.status!=="reserved")throw new Error("sale_item_not_available");
         if(item.ownershipType!=="business")throw new Error("non_business_item_cannot_be_sold");
+        if(item.itemType==="gemstone"&&line.quantity!==1)throw new Error("gemstone_quantity_must_be_one");
         if(item.itemType==="gem_parcel"){
           const availableWeight=Number(item.weightCt??0);
           if(!line.weightCt)throw new Error("parcel_weight_required");
@@ -150,7 +151,7 @@ export async function POST(request:Request) {
           userId:owner.id,entryType:"income",category:"gem_sale",entryDate:v.soldAt,
           description:"Sale "+v.invoiceNumber,amount:String(v.amountPaid),currency:v.currency,
           exchangeRateToLkr:String(v.exchangeRateToLkr),contactId:v.customerId??null,
-          saleId:sale.id,paymentMethod:v.paymentMethod??null,reference:v.reference??null
+          saleId:sale.id,paymentMethod:v.paymentMethod??null,reference:v.reference??"RCT-"+v.soldAt.replaceAll("-","")+"-"+sale.id.slice(0,8).toUpperCase()
         });
       }
       await tx.insert(auditEvents).values({
@@ -164,7 +165,7 @@ export async function POST(request:Request) {
     const message=error instanceof Error?error.message:"unknown_error";
     if(message.includes("sales_user_invoice_unique"))return Response.json({error:"duplicate_invoice_number"},{status:409});
     if(message==="sale_customer_not_found"||message==="sale_item_not_found")return Response.json({error:message},{status:404});
-    if(["sale_item_not_available","parcel_weight_required","parcel_quantity_must_be_one","insufficient_parcel_weight","insufficient_stock","weight_only_sale_requires_parcel","non_business_item_cannot_be_sold"].includes(message))
+    if(["sale_item_not_available","parcel_weight_required","parcel_quantity_must_be_one","gemstone_quantity_must_be_one","insufficient_parcel_weight","insufficient_stock","weight_only_sale_requires_parcel","non_business_item_cannot_be_sold"].includes(message))
       return Response.json({error:message},{status:409});
     console.error("Sale create failed:",error);
     return Response.json({error:"sale_create_failed"},{status:500});

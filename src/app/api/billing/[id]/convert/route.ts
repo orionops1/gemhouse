@@ -7,8 +7,8 @@ import { getOwner } from "@/lib/api/owner";
 export const dynamic="force-dynamic";
 const schema=z.object({
  documentNumber:z.string().trim().min(3).max(60),
- issueDate:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
- dueDate:z.preprocess(value=>value===""||value===null?undefined:value,z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional())
+ issueDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+ dueDate:z.preprocess(value=>value===""||value===null?undefined:value,z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional())
 }).strict();
 
 export async function POST(request:Request,{params}:{params:Promise<{id:string}>}){
@@ -66,7 +66,7 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
     status:"accepted",convertedToInvoiceNumber:value.documentNumber,updatedAt:new Date()
    }).where(and(eq(billingDocuments.id,quote.id),eq(billingDocuments.userId,owner.id)));
    if(order)await tx.update(customerOrders).set({
-    quotedAmount:quote.total,currency:quote.currency,updatedAt:new Date()
+    quotedAmount:quote.total,currency:quote.currency,exchangeRateToLkr:quote.exchangeRateToLkr,updatedAt:new Date()
    }).where(and(eq(customerOrders.id,order.id),eq(customerOrders.userId,owner.id)));
    await tx.insert(auditEvents).values({
     userId:owner.id,entityType:"billing_document",entityId:invoice.id,action:"quotation_converted",

@@ -2,13 +2,14 @@
 import { FormEvent,useEffect,useMemo,useState } from "react";
 import Link from "next/link";
 import { ArrowLeft,ClipboardList,Copy,ExternalLink,Gem,MessageCircle,Plus,RefreshCw,ShieldCheck } from "lucide-react";
+import {CustomerQuickAdd} from "@/components/customer-quick-add";
 
 type Contact={id:string;name:string;phone:string|null;contactType:string};
 type Item={id:string;sku:string;name:string;itemType:string;weightCt:string|null};
 type Update={id:string;status:string;title:string;message:string;customerVisible:boolean;createdAt:string};
 type Order={
  id:string;orderNumber:string;orderType:string;title:string;status:string;receivedAt:string;dueDate:string|null;
- currency:string;quotedAmount:string|null;depositPaid:string;whatsappConsent:boolean;trackingEnabled:boolean;
+ currency:string;exchangeRateToLkr:string;quotedAmount:string|null;depositPaid:string;whatsappConsent:boolean;trackingEnabled:boolean;
  trackingExpiresAt:string|null;customerName:string|null;customerPhone:string|null;itemName:string|null;itemSku:string|null;
  internalNotes:string|null;updates:Update[];
 };
@@ -18,9 +19,10 @@ const statuses:[string,string][]=[["received","Received"],["assessment","Assessm
 const nice=(v:string)=>v.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
 function normalizeWhatsAppNumber(value:string){const digits=value.replace(/\D/g,"");if(value.trim().startsWith("+"))return digits;if(digits.startsWith("00"))return digits.slice(2);if(digits.startsWith("0"))return "94"+digits.slice(1);if(digits.length===9)return "94"+digits;return digits;}
 const money=(amount:string|null,currency:string)=>amount===null?"Not quoted":new Intl.NumberFormat("en-LK",{style:"currency",currency,maximumFractionDigits:2}).format(Number(amount));
-const today=()=>new Date().toISOString().slice(0,10);
+import {businessDate} from "@/lib/dates";
+const today=()=>businessDate();
 const suggested=()=>"ORD-"+today().replaceAll("-","")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
-const freshForm=()=>({orderNumber:suggested(),contactId:"",itemId:"",orderType:"gem_cutting",title:"",receivedAt:today(),dueDate:"",currency:"LKR",quotedAmount:"",depositPaid:"0",whatsappConsent:false,internalNotes:""});
+const freshForm=()=>({orderNumber:suggested(),contactId:"",itemId:"",orderType:"gem_cutting",title:"",receivedAt:today(),dueDate:"",currency:"LKR",exchangeRateToLkr:"1",quotedAmount:"",depositPaid:"0",paymentMethod:"cash",whatsappConsent:false,internalNotes:""});
 
 export function CustomerOrdersWorkspace(){
  const [orders,setOrders]=useState<Order[]>([]),[contacts,setContacts]=useState<Contact[]>([]),[items,setItems]=useState<Item[]>([]);
@@ -30,6 +32,7 @@ export function CustomerOrdersWorkspace(){
  const [trackingLink,setTrackingLink]=useState<LinkData|null>(null),[createdLink,setCreatedLink]=useState(""),[manualWhatsAppUrl,setManualWhatsAppUrl]=useState("");
  const [sendWhatsApp,setSendWhatsApp]=useState(false);
  const [form,setForm]=useState(freshForm);
+ const [showCustomerAdd,setShowCustomerAdd]=useState(false);
  const [updateForm,setUpdateForm]=useState({status:"in_progress",message:"",internalNote:"",customerVisible:true});
 
  async function refresh(){
@@ -54,7 +57,8 @@ export function CustomerOrdersWorkspace(){
   try{
    const response=await fetch("/api/customer-orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
     ...form,itemId:form.itemId||undefined,dueDate:form.dueDate||undefined,
-    quotedAmount:form.quotedAmount?Number(form.quotedAmount):undefined,depositPaid:Number(form.depositPaid)
+    quotedAmount:form.quotedAmount?Number(form.quotedAmount):undefined,exchangeRateToLkr:Number(form.exchangeRateToLkr),
+     depositPaid:Number(form.depositPaid),paymentMethod:form.paymentMethod
    })});
    const body=await response.json();
    if(!response.ok)throw new Error(body.error==="duplicate_order_number"?"That order number already exists.":body.error==="whatsapp_phone_required"?"Add the customer's phone number before recording WhatsApp consent.":body.error||"Unable to create order.");
@@ -173,17 +177,23 @@ export function CustomerOrdersWorkspace(){
     <form className="item-form" onSubmit={createOrder}><div className="form-grid">
      <label>Order number *<input required value={form.orderNumber} onChange={e=>setForm({...form,orderNumber:e.target.value})}/></label>
      <label>Customer *<select required value={form.contactId} onChange={e=>setForm({...form,contactId:e.target.value})}><option value="">Select customer contact</option>{contacts.map(c=><option key={c.id} value={c.id}>{c.name}{c.phone?" · "+c.phone:""}</option>)}</select></label>
+      <div className="full-field customer-add-toggle"><button type="button" className="secondary-button" onClick={()=>setShowCustomerAdd(value=>!value)}><Plus size={14}/> Add a new customer</button></div>
      <label>Service type<select value={form.orderType} onChange={e=>setForm({...form,orderType:e.target.value})}>{types.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
      <label>Order / item description *<input required value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="e.g. Blue sapphire cutting"/></label>
      <label className="full-field">Link to inventory item (optional)<select value={form.itemId} onChange={e=>setForm({...form,itemId:e.target.value})}><option value="">No linked inventory record</option>{items.map(i=><option key={i.id} value={i.id}>{i.name} · {i.sku}{i.weightCt?" · "+i.weightCt+" ct":""}</option>)}</select></label>
      <label>Date received<input type="date" required value={form.receivedAt} onChange={e=>setForm({...form,receivedAt:e.target.value})}/></label>
      <label>Estimated ready date<input type="date" value={form.dueDate} onChange={e=>setForm({...form,dueDate:e.target.value})}/></label>
-     <label>Currency<select value={form.currency} onChange={e=>setForm({...form,currency:e.target.value})}>{["LKR","USD","EUR","GBP","AED"].map(c=><option key={c}>{c}</option>)}</select></label>
+     <label>Currency<select value={form.currency} onChange={e=>setForm({...form,currency:e.target.value,exchangeRateToLkr:e.target.value==="LKR"?"1":form.exchangeRateToLkr})}>{["LKR","USD","EUR","GBP","AED"].map(c=><option key={c}>{c}</option>)}</select></label>
+     <label>Exchange rate to LKR<input type="number" min="0.000001" step="0.000001" required value={form.exchangeRateToLkr} onChange={e=>setForm({...form,exchangeRateToLkr:e.target.value})}/></label>
      <label>Quoted amount<input type="number" min="0" step="0.01" value={form.quotedAmount} onChange={e=>setForm({...form,quotedAmount:e.target.value})}/></label>
-     <label>Advance / deposit<input type="number" min="0" step="0.01" value={form.depositPaid} onChange={e=>setForm({...form,depositPaid:e.target.value})}/></label>
+     <label>Advance / deposit<input type="number" min="0" step="0.01" max={form.quotedAmount||undefined} value={form.depositPaid} onChange={e=>setForm({...form,depositPaid:e.target.value})}/></label>
+     <label>Advance payment method<select value={form.paymentMethod} onChange={e=>setForm({...form,paymentMethod:e.target.value})}><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label>
      <label className="full-field">Private notes<textarea rows={2} value={form.internalNotes} onChange={e=>setForm({...form,internalNotes:e.target.value})}/></label>
      <label className="order-consent"><input type="checkbox" checked={form.whatsappConsent} onChange={e=>setForm({...form,whatsappConsent:e.target.checked})}/><span><strong>Customer WhatsApp consent received:</strong> tick only after the customer has agreed to receive order-related WhatsApp status updates.</span></label>
-    </div><div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setShowCreate(false)}>Cancel</button><button className="primary-button" disabled={saving}>{saving?"Creating…":"Create order & tracking link"}</button></div></form>
+    </div>{showCustomerAdd&&<CustomerQuickAdd onCancel={()=>setShowCustomerAdd(false)} onCreated={customer=>{
+      setContacts(current=>[customer,...current.filter(contact=>contact.id!==customer.id)]);
+      setForm(current=>({...current,contactId:customer.id}));setShowCustomerAdd(false);
+     }}/>}<div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setShowCreate(false)}>Cancel</button><button className="primary-button" disabled={saving}>{saving?"Creating…":"Create order & tracking link"}</button></div></form>
    </section>
   </div>}
  </main>;

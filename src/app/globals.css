@@ -449,3 +449,35 @@
 .customer-quick-add-panel .modal-actions{margin-top:14px}
 .customer-add-toggle{display:flex;align-items:flex-end}
 @media(max-width:650px){.customer-quick-add-panel{padding:12px}.customer-quick-add-panel .form-grid{grid-template-columns:1fr}}
+
+
+/* Business overview and service-billing report additions */
+.business-snapshot{margin:0 0 22px;padding:22px;border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:var(--shadow)}
+.business-snapshot-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}
+.business-snapshot-heading h2{margin:5px 0 4px;font-family:'Manrope',sans-serif;font-size:18px;letter-spacing:-.03em;color:#24352f}
+.business-snapshot-heading p{margin:0;color:var(--muted);font-size:12px}
+.business-snapshot-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.business-snapshot-grid>a{display:grid;gap:8px;padding:15px;border:1px solid #edf0ed;border-radius:10px;background:#fbfcfb;min-width:0;transition:border-color .15s,transform .15s}
+.business-snapshot-grid>a:hover{border-color:#b7c7bd;transform:translateY(-1px)}
+.business-snapshot-grid>a>span{font-size:9px;font-weight:800;letter-spacing:.1em;color:#819087}
+.business-snapshot-grid>a>strong{font-family:'Manrope',sans-serif;font-size:clamp(16px,1.8vw,22px);letter-spacing:-.04em;line-height:1.2;color:#24352f;overflow-wrap:anywhere}
+.business-snapshot-grid>a>small{font-size:10px;color:var(--muted);line-height:1.4}
+.report-bar-service{background:#9b7951}
+.legend-service{color:#9b7951}
+@media(max-width:1050px){.business-snapshot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.business-snapshot{padding:16px}.business-snapshot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.business-snapshot-heading{align-items:center}}
+
+
+/* Business profile configuration */
+.settings-page{max-width:1180px;margin:0 auto;padding:28px 30px 54px}
+.settings-panel{padding:22px;border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:var(--shadow)}
+.settings-panel-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px}
+.settings-panel-heading h2{margin:0;font-family:'Manrope',sans-serif;font-size:17px;color:#24352f}
+.settings-panel-heading p{margin:5px 0 0;color:var(--muted);font-size:12px}
+.settings-private{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid #e5ebe6;border-radius:20px;color:#718078;font-size:9px;font-weight:800;letter-spacing:.1em}
+.settings-page .item-form{max-width:900px}
+.billing-seller-details{display:block;margin-top:4px!important;color:#76827b!important;font-size:9px!important;font-weight:500!important;letter-spacing:0!important;line-height:1.45}
+.billing-document-paper footer p{margin:6px 0 0;color:#738078;font-size:9px}
+.billing-document-paper footer small{display:block;margin-top:4px;color:#8b978f;font-size:8px}
+@media(max-width:950px){.settings-page{padding:22px 20px 40px}}
+@media(max-width:650px){.settings-page{padding:20px 14px 36px}.settings-panel{padding:16px}}

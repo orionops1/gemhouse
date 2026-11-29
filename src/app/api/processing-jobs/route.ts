@@ -63,12 +63,14 @@ export async function POST(request:Request) {
       }
       const serviceLocation=v.jobType==="testing"?(source.location??"On-site testing"):"With "+serviceName;
       const outputIdsLocal=[...new Set([...v.outputs.map(output=>output.itemId),...(v.resultItemId?[v.resultItemId]:[])])];
-      const outputItems=outputIdsLocal.length?await tx.select({id:inventoryItems.id,status:inventoryItems.status})
-        .from(inventoryItems).where(and(eq(inventoryItems.userId,owner.id),inArray(inventoryItems.id,outputIdsLocal))):[];
+      const outputItems=outputIdsLocal.length?await tx.select({id:inventoryItems.id,status:inventoryItems.status,itemType:inventoryItems.itemType,quantity:inventoryItems.quantity,purchaseCostLkr:inventoryItems.purchaseCostLkr})
+        .from(inventoryItems).where(and(eq(inventoryItems.userId,owner.id),inArray(inventoryItems.id,outputIdsLocal))).for("update"):[];
       if(outputItems.length!==outputIdsLocal.length)throw new Error("result_item_not_found");
       if(outputItems.some(item=>!["in_stock","reserved"].includes(item.status)))throw new Error("result_item_not_available");
       if(v.status==="completed" && v.jobType==="cutting" && v.outputs.length===0)
         throw new Error("cutting_outputs_required");
+      if(v.status==="completed" && v.jobType==="cutting" && v.outputs.some(output=>!output.outputWeightCt||output.outputWeightCt<=0))
+        throw new Error("cutting_output_weights_required");
 
       const outputTotal=v.outputs.length>0&&v.outputs.every(output=>output.outputWeightCt!==undefined)
         ?v.outputs.reduce((sum,output)=>sum+(output.outputWeightCt??0),0):v.outputWeightCt;
@@ -106,9 +108,24 @@ export async function POST(request:Request) {
         });
       }else if(v.jobType!=="testing" && v.status==="completed"){
         const sourceProcessed=v.jobType==="cutting"&&v.outputs.length>0;
+        if(sourceProcessed){
+          const sourceCost=Number(source.purchaseCostLkr??0)*(source.itemType==="gem_parcel"?1:source.quantity);
+          const totalOutputWeight=v.outputs.reduce((sum,output)=>sum+(output.outputWeightCt??0),0);
+          for(const output of v.outputs){
+            const outputItem=outputItems.find(item=>item.id===output.itemId);
+            if(!outputItem)throw new Error("result_item_not_found");
+            const allocatedCost=sourceCost*(Number(output.outputWeightCt)/totalOutputWeight);
+            const existingCost=Number(outputItem.purchaseCostLkr??0)*(outputItem.itemType==="gem_parcel"?1:outputItem.quantity);
+            const combinedCost=existingCost+allocatedCost;
+            const storedCost=outputItem.itemType==="gem_parcel"?combinedCost:combinedCost/Math.max(1,outputItem.quantity);
+            await tx.update(inventoryItems).set({purchaseCostLkr:String(storedCost),costCurrency:"LKR"})
+              .where(and(eq(inventoryItems.id,outputItem.id),eq(inventoryItems.userId,owner.id)));
+          }
+        }
         await tx.update(inventoryItems).set({
           status:sourceProcessed?"processed":"in_stock",
           location:source.location,
+          purchaseCostLkr:sourceProcessed?"0":undefined,
           weightCt:!sourceProcessed&&outputTotal!==undefined?String(outputTotal):undefined,
           updatedAt:new Date()
         }).where(and(eq(inventoryItems.id,source.id),eq(inventoryItems.userId,owner.id)));

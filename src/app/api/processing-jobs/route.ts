@@ -97,7 +97,7 @@ export async function POST(request:Request) {
           quantity:output.quantity,notes:output.notes??null
         })));
       }
-      if(v.jobType!=="testing" && ["in_progress","awaiting_return"].includes(v.status)){
+      if(v.jobType!=="testing" && (["in_progress","awaiting_return"].includes(v.status)||(v.status==="planned"&&v.outputs.length>0))){
         await tx.update(inventoryItems).set({status:"in_processing",location:serviceLocation,updatedAt:new Date()})
           .where(and(eq(inventoryItems.id,source.id),eq(inventoryItems.userId,owner.id)));
         await tx.insert(stockMovements).values({

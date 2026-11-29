@@ -1,7 +1,7 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { gemTests, inventoryItems, itemAttachments, itemValuations, processingJobs, stockMovements } from "@/lib/db/schema";
+import { gemTests, inventoryItems, itemAttachments, itemValuations, processingJobOutputs, processingJobs, stockMovements } from "@/lib/db/schema";
 import { getOwner, recordAudit } from "@/lib/api/owner";
 
 export const dynamic = "force-dynamic";
@@ -49,7 +49,14 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
       db.select().from(itemAttachments).where(and(eq(itemAttachments.itemId,id),eq(itemAttachments.userId,owner.id))).orderBy(desc(itemAttachments.createdAt)),
       db.select().from(stockMovements).where(and(eq(stockMovements.itemId,id),eq(stockMovements.userId,owner.id))).orderBy(desc(stockMovements.createdAt))
     ]);
-    return Response.json({item,tests,valuations,processingJobs:jobs,attachments,movements});
+    const jobOutputs=jobs.length?await db.select({
+      jobId:processingJobOutputs.jobId,itemId:inventoryItems.id,sku:inventoryItems.sku,
+      name:inventoryItems.name,outputWeightCt:processingJobOutputs.outputWeightCt,
+      quantity:processingJobOutputs.quantity,notes:processingJobOutputs.notes
+    }).from(processingJobOutputs).innerJoin(inventoryItems,eq(processingJobOutputs.itemId,inventoryItems.id))
+      .where(and(eq(processingJobOutputs.userId,owner.id),inArray(processingJobOutputs.jobId,jobs.map(job=>job.id)))):[];
+    const jobsWithOutputs=jobs.map(job=>({...job,outputs:jobOutputs.filter(output=>output.jobId===job.id)}));
+    return Response.json({item,tests,valuations,processingJobs:jobsWithOutputs,attachments,movements});
   } catch(error) {
     console.error("Gem dossier read failed:",error);
     return Response.json({error:"gem_dossier_unavailable"},{status:503});

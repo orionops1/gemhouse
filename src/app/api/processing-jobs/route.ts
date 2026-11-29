@@ -142,7 +142,9 @@ export async function POST(request:Request) {
           const completed=v.status==="completed";
           await tx.update(inventoryItems).set({
             status:completed?"in_stock":"in_processing",
-            location:completed?source.location:serviceLocation,updatedAt:new Date()
+            location:completed?source.location:serviceLocation,
+            weightCt:completed&&output.outputWeightCt!==undefined?String(output.outputWeightCt):undefined,
+            updatedAt:new Date()
           }).where(and(eq(inventoryItems.id,output.itemId),eq(inventoryItems.userId,owner.id)));
           if(completed){
             await tx.insert(stockMovements).values({

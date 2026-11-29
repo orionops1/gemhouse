@@ -38,7 +38,7 @@ export async function DELETE(request:Request,{params}:{params:Promise<{id:string
     const [attachment]=await getDb().select().from(itemAttachments)
       .where(and(eq(itemAttachments.id,id),eq(itemAttachments.userId,owner.id))).limit(1);
     if(!attachment) return Response.json({error:"not_found"},{status:404});
-    await del(attachment.fileUrl,{access:"private"});
+    await del(attachment.fileUrl);
     await getDb().delete(itemAttachments).where(and(eq(itemAttachments.id,id),eq(itemAttachments.userId,owner.id)));
     await recordAudit(owner.id,"item_attachment",id,"deleted",{fileName:attachment.fileName});
     return Response.json({ok:true});

@@ -147,3 +147,58 @@
 .commerce-totals>div{display:grid;gap:5px}.commerce-totals span{font-size:8px;color:#89968e}.commerce-totals strong{font-size:11px;color:#3c5843}
 @media(max-width:920px){.commerce-heading{flex-wrap:wrap}.commerce-actions{width:100%;justify-content:flex-end}.commerce-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.commerce-summary>div:nth-child(2){border-right:0}.commerce-summary>div:nth-child(-n+2){border-bottom:1px solid #edf1ee}.commerce-totals{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.commerce-page{padding:22px 15px}.commerce-heading h1{font-size:24px}.commerce-actions{width:100%}.commerce-actions button{flex:1}.commerce-summary>div{padding:11px}.commerce-summary strong{font-size:12px}.commerce-toolbar{flex-wrap:wrap}.commerce-toolbar .search-box{max-width:none;flex-basis:100%}.commerce-modal{max-width:100%}.commerce-totals{grid-template-columns:1fr 1fr}.commerce-line-top{flex-wrap:wrap}.commerce-line-top select{max-width:180px}}
+
+/* Cashbook and stock-control workspaces */
+.cashbook-page,.stock-page,.gemology-page{max-width:1320px;margin:0 auto;padding:30px 34px 36px;color:var(--ink)}
+.cashbook-summary,.stock-summary,.gemology-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#fff;border:1px solid var(--line);border-radius:9px;margin-bottom:14px}
+.cashbook-summary>div,.stock-summary>div,.gemology-summary>div{padding:13px 17px;border-right:1px solid #edf1ee}.cashbook-summary>div:last-child,.stock-summary>div:last-child,.gemology-summary>div:last-child{border:0}
+.cashbook-summary span,.stock-summary span,.gemology-summary span{display:block;color:#8b978e;font-size:8px;letter-spacing:.1em;font-weight:800;margin-bottom:6px}
+.cashbook-summary strong,.stock-summary strong,.gemology-summary strong{font-family:'Manrope',sans-serif;color:#354c3a;font-size:14px}
+.cashbook-filter{height:35px;border:1px solid #e0e8e2;border-radius:7px;padding:0 10px;background:white;color:#68776e;font-size:9px}
+.cashbook-type{display:inline-flex;align-items:center;gap:5px;font-size:8px;font-weight:800}.cashbook-type.income{color:#507b58}.cashbook-type.expense{color:#a36d60}
+.positive-value{color:#4e7d55!important}.negative-value{color:#a46a5e!important}
+.cashbook-error,.stock-error,.gemology-error{margin-bottom:12px}
+.stock-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+.gemology-summary{grid-template-columns:repeat(4,minmax(0,1fr))}
+.gemology-observation-list{display:grid;gap:10px;padding:15px}
+.gemology-record-item{margin-bottom:8px}.gemology-record-item a{font-size:10px;font-weight:700;color:#507657;text-decoration:underline;text-underline-offset:3px}
+.reports-page{max-width:1320px;margin:0 auto;padding:30px 34px 36px;color:var(--ink)}
+.reports-page .commerce-heading>button{margin-left:auto}
+.report-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:20px 0 11px}
+.report-section-title h2{font-family:'Manrope',sans-serif;font-size:14px;margin:0;color:#34483a}
+.report-section-title span{font-size:9px;color:#8c9990}
+.report-metrics-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+.report-metric{position:relative;display:grid;gap:6px;min-height:125px;padding:15px 16px;background:white;border:1px solid var(--line);border-radius:9px}
+.report-metric-icon{width:28px;height:28px;display:grid;place-items:center;border-radius:7px;background:#edf4ee;color:#557b5d}
+.report-metric>span{font-size:8px;font-weight:800;letter-spacing:.08em;color:#89968e}
+.report-metric>strong{font-family:'Manrope',sans-serif;font-size:17px;letter-spacing:-.03em;color:#344a39;overflow-wrap:anywhere}
+.report-metric>small{font-size:8px;color:#9aa59e}
+.report-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:13px}
+.report-card{background:white;border:1px solid var(--line);border-radius:9px;padding:17px 18px;margin-top:13px;min-width:0}
+.report-split .report-card{margin-top:0}
+.report-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.report-card-heading h3{font-family:'Manrope',sans-serif;font-size:12px;margin:0;color:#34483a}
+.report-card-heading p{font-size:8px;color:#929d95;margin:5px 0 0}
+.report-balance-row,.report-share-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #eff3ef}
+.report-balance-row:last-child,.report-share-row:last-child{border-bottom:0}
+.report-balance-row span,.report-share-row span{font-size:10px;color:#748279}.report-balance-row strong,.report-share-row strong{font-size:11px;color:#3c5843}
+.report-balance-total{display:flex;justify-content:space-between;align-items:center;padding:12px 0 0;margin-top:5px;border-top:1px solid #dfe8e0}
+.report-balance-total span{font-size:9px;font-weight:800;color:#63756a}.report-balance-total strong{font-size:13px;color:#3d6847}
+.report-legend{display:flex;gap:15px;justify-content:flex-end;margin-bottom:10px}
+.report-legend span{font-size:8px;color:#7d8981;display:flex;align-items:center;gap:6px}
+.report-legend span:before{content:"";width:8px;height:8px;border-radius:2px;background:#6d9174}
+.report-legend .legend-purchases:before{background:#c9b78e}
+.report-month-chart{height:190px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;align-items:end;padding:7px 3px 0}
+.report-month-column{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:9px;min-width:0}
+.report-month-bars{height:155px;width:100%;display:flex;align-items:end;justify-content:center;gap:4px;border-bottom:1px solid #e8eee9}
+.report-bar{width:min(22px,32%);min-height:2px;border-radius:4px 4px 0 0}
+.report-bar-sales{background:#6d9174}.report-bar-purchase{background:#c9b78e}
+.report-month-column>span{font-size:8px;color:#909c94}
+.report-text-link{display:inline-flex;align-items:center;gap:5px;font-size:9px;font-weight:700;color:#52765a}
+.report-recent-list{display:grid}.report-recent-item{display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid #eff3ef}.report-recent-item:last-child{border-bottom:0}
+.report-recent-stone{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:#eff5f0;color:#5c7e63;flex:none}
+.report-recent-item>span:nth-child(2){flex:1;min-width:0;display:grid;gap:4px}.report-recent-item strong{font-size:10px;color:#435449}.report-recent-item small{font-size:8px;color:#8a968f;overflow-wrap:anywhere}
+.report-recent-weight{font-size:9px;color:#6d7c72;white-space:nowrap}.report-recent-item>svg{color:#9aa69e;flex:none}
+.report-empty{font-size:10px;color:#929e96;padding:10px 0}
+@media(max-width:950px){.report-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.cashbook-page,.stock-page,.gemology-page,.reports-page{padding:22px 15px}.cashbook-summary,.gemology-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.cashbook-summary>div:nth-child(2),.gemology-summary>div:nth-child(2){border-right:0}.cashbook-summary>div:nth-child(-n+2),.gemology-summary>div:nth-child(-n+2){border-bottom:1px solid #edf1ee}.stock-summary{grid-template-columns:1fr}.stock-summary>div{border-right:0;border-bottom:1px solid #edf1ee}.stock-summary>div:last-child{border-bottom:0}.report-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.report-metric{padding:12px;min-height:116px}.report-metric>strong{font-size:14px}.report-split{grid-template-columns:1fr}.report-section-title{align-items:flex-start;flex-direction:column}.report-section-title span{font-size:8px}.report-card{padding:14px}.report-month-chart{gap:6px}.report-month-bars{gap:2px}.report-month-column>span{font-size:7px}}

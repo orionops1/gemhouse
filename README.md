@@ -29,8 +29,8 @@ Gemhouse manages individual gemstones, gemstone parcels, finished jewellery, pre
 1. Connect a Neon PostgreSQL database to the Gemhouse Vercel project.
 2. Confirm the `DATABASE_URL` environment variable is available in production, preview, and development.
 3. Generate and set `BETTER_AUTH_SECRET` in Vercel.
-4. Apply the SQL migration in `drizzle/0000_initial.sql`.
-5. Open the deployment and create the first owner account.
+4. Deploy to Vercel; the production build applies the versioned database migrations.
+5. Open the deployment and create the first owner account with the private setup key.
 
 See [docs/architecture.md](docs/architecture.md) and [docs/data-model.md](docs/data-model.md).
 
@@ -42,3 +42,10 @@ npm run dev
 ```
 
 Copy `.env.example` to `.env.local` and provide the environment variables from the connected Vercel project.
+
+
+## Customer orders and WhatsApp
+
+The owner-only order workspace records gem cutting, heat treatment, jewellery orders, repairs and other services. Customers can receive individual read-only order tracking links. WhatsApp updates use an approved Meta utility template and require recorded customer consent.
+
+See [docs/customer-orders-whatsapp.md](docs/customer-orders-whatsapp.md) for Vercel environment variables, template setup, expiry/revocation behaviour and privacy boundaries.

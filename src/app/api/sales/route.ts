@@ -77,7 +77,7 @@ export async function POST(request:Request) {
           .for("update").limit(1);
         if(!item)throw new Error("sale_item_not_found");
         if(item.status!=="in_stock" && item.status!=="reserved")throw new Error("sale_item_not_available");
-        if(item.ownershipType==="customer")throw new Error("customer_owned_item_cannot_be_sold");
+        if(item.ownershipType!=="business")throw new Error("non_business_item_cannot_be_sold");
         if(item.itemType==="gem_parcel"){
           const availableWeight=Number(item.weightCt??0);
           if(!line.weightCt)throw new Error("parcel_weight_required");
@@ -146,7 +146,7 @@ export async function POST(request:Request) {
     const message=error instanceof Error?error.message:"unknown_error";
     if(message.includes("sales_user_invoice_unique"))return Response.json({error:"duplicate_invoice_number"},{status:409});
     if(message==="sale_customer_not_found"||message==="sale_item_not_found")return Response.json({error:message},{status:404});
-    if(["sale_item_not_available","parcel_weight_required","parcel_quantity_must_be_one","insufficient_parcel_weight","insufficient_stock","weight_only_sale_requires_parcel","customer_owned_item_cannot_be_sold"].includes(message))
+    if(["sale_item_not_available","parcel_weight_required","parcel_quantity_must_be_one","insufficient_parcel_weight","insufficient_stock","weight_only_sale_requires_parcel","non_business_item_cannot_be_sold"].includes(message))
       return Response.json({error:message},{status:409});
     console.error("Sale create failed:",error);
     return Response.json({error:"sale_create_failed"},{status:500});

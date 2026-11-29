@@ -16,7 +16,9 @@ const schema=z.discriminatedUnion("action",[
     quantityChange:z.coerce.number().int().min(-1000000).max(1000000).default(0),
     weightChangeCt:z.coerce.number().finite().min(-100000).max(100000).default(0),
     reference:z.string().trim().max(160).optional(),notes:z.string().trim().min(2).max(2000)
-  }).strict()
+  }).strict(),
+  z.object({action:z.literal("reserve"),itemId:z.string().uuid(),reference:z.string().trim().max(160).optional(),notes:z.string().trim().max(2000).optional()}).strict(),
+  z.object({action:z.literal("release"),itemId:z.string().uuid(),reference:z.string().trim().max(160).optional(),notes:z.string().trim().max(2000).optional()}).strict()
 ]);
 
 export async function GET(request:Request) {
@@ -54,7 +56,14 @@ export async function POST(request:Request) {
           .where(and(eq(locations.id,v.toLocationId),eq(locations.userId,owner.id))).limit(1);
         if(!location)throw new Error("destination_location_not_found");
         toLocation=location.code+" · "+location.name;
+        if(toLocation===fromLocation)throw new Error("same_storage_location");
         await tx.update(inventoryItems).set({location:toLocation,updatedAt:new Date()})
+          .where(and(eq(inventoryItems.id,item.id),eq(inventoryItems.userId,owner.id)));
+      }else if(v.action==="reserve"||v.action==="release"){
+        if(v.action==="reserve"&&item.status!=="in_stock")throw new Error("item_not_reservable");
+        if(v.action==="release"&&item.status!=="reserved")throw new Error("item_not_reserved");
+        const nextStatus=v.action==="reserve"?"reserved":"in_stock";
+        await tx.update(inventoryItems).set({status:nextStatus,updatedAt:new Date()})
           .where(and(eq(inventoryItems.id,item.id),eq(inventoryItems.userId,owner.id)));
       }else{
         quantityChange=v.quantityChange;
@@ -75,10 +84,9 @@ export async function POST(request:Request) {
         }).where(and(eq(inventoryItems.id,item.id),eq(inventoryItems.userId,owner.id)));
       }
       const [movement]=await tx.insert(stockMovements).values({
-        userId:owner.id,itemId:item.id,movementType:v.action==="transfer"?"transfer":"adjustment",
-        quantityChange,weightChangeCt:String(weightChange),
-        fromLocation,toLocation,reference:v.reference??null,
-        notes:v.action==="transfer"?(v.notes??"Storage transfer"):v.notes
+        userId:owner.id,itemId:item.id,movementType:v.action==="adjustment"?"adjustment":v.action,
+        quantityChange,weightChangeCt:String(weightChange),fromLocation,toLocation,reference:v.reference??null,
+        notes:v.action==="transfer"?(v.notes??"Storage transfer"):v.action==="reserve"?(v.notes??"Stock reserved"):v.action==="release"?(v.notes??"Stock reservation released"):v.notes
       }).returning();
       await tx.insert(auditEvents).values({
         userId:owner.id,entityType:"stock_movement",entityId:movement.id,action:v.action,
@@ -90,7 +98,7 @@ export async function POST(request:Request) {
   }catch(error){
     const message=error instanceof Error?error.message:"unknown_error";
     if(message==="item_not_found"||message==="destination_location_not_found")return Response.json({error:message},{status:404});
-    if(["item_not_adjustable","weight_adjustment_requires_parcel","parcel_quantity_adjustment_not_allowed","adjustment_below_zero","parcel_weight_must_remain_positive","invalid_adjustment"].includes(message))
+    if(["same_storage_location","item_not_reservable","item_not_reserved","item_not_adjustable","weight_adjustment_requires_parcel","parcel_quantity_adjustment_not_allowed","adjustment_below_zero","parcel_weight_must_remain_positive","invalid_adjustment"].includes(message))
       return Response.json({error:message},{status:409});
     console.error("Stock movement write failed:",error);
     return Response.json({error:"stock_movement_create_failed"},{status:500});

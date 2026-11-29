@@ -34,10 +34,11 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
  if(recipient.length<8||recipient.length>15)return Response.json({error:"invalid_customer_phone"},{status:400});
  if(!order.trackingEnabled||!order.encrypted||!order.expires||order.expires<=new Date())
   return Response.json({error:"tracking_link_unavailable"},{status:409});
- const latest=await getDb().select({message:customerOrderUpdates.message,title:customerOrderUpdates.title,status:customerOrderUpdates.status})
-  .from(customerOrderUpdates).where(and(eq(customerOrderUpdates.userId,owner.id),eq(customerOrderUpdates.orderId,id),eq(customerOrderUpdates.customerVisible,true),eq(customerOrderUpdates.status,order.status)))
+ const latest=await getDb().select({message:customerOrderUpdates.message,title:customerOrderUpdates.title,status:customerOrderUpdates.status,customerVisible:customerOrderUpdates.customerVisible})
+  .from(customerOrderUpdates).where(and(eq(customerOrderUpdates.userId,owner.id),eq(customerOrderUpdates.orderId,id)))
   .orderBy(desc(customerOrderUpdates.createdAt)).limit(1);
- if(!latest[0])return Response.json({error:"customer_visible_update_required"},{status:409});
+ if(!latest[0]||!latest[0].customerVisible||latest[0].status!==order.status)
+  return Response.json({error:"customer_visible_update_required"},{status:409});
  const accessToken=process.env.WHATSAPP_ACCESS_TOKEN,phoneNumberId=process.env.WHATSAPP_PHONE_NUMBER_ID;
  if(!accessToken||!phoneNumberId)return Response.json({error:"whatsapp_not_configured"},{status:503});
  const templateName=process.env.WHATSAPP_ORDER_UPDATE_TEMPLATE||"gemhouse_order_update";

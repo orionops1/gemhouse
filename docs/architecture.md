@@ -23,17 +23,19 @@ Gemhouse is a private, multi-device inventory workspace for gemstone and jewelle
 
 ## Access control
 
-- Inventory reads and writes require a valid session.
-- Every inventory item, contact, and movement is linked to the authenticated user.
-- The initial public sign-up route is restricted to the first owner account. Once the owner exists, additional public sign-ups are rejected.
+- All private workspace data is accessible only to the single owner account through an authenticated session.
+- Every inventory item, contact, order, document and movement is scoped to the owner ID.
+- Initial account creation is restricted to the first owner account; additional sign-ups, staff accounts and invitations are disabled.
+- Customer order tracking is the only unauthenticated view, using a separate high-entropy link for exactly one order and exposing only customer-visible progress.
 - Secrets and database credentials are supplied through Vercel environment variables and are not stored in Git.
+- The architecture remains separable for a future commercial edition, but multi-user and tenant management are intentionally out of scope now.
 
 ## Deployment
 
-The GitHub repository `orionops1/gemhouse` is linked to the Vercel project `gemhouse`. The production branch is `main`. Pushing commits to that branch triggers a production deployment.
+The GitHub repository `orionops1/gemhouse` is linked to the Vercel project `gemhouse`. The production branch is `main`. Feature branches matching `feature/**` are excluded from Vercel deployments; merging the complete feature set into `main` triggers a single production deployment.
 
 ## First release
 
 The first release establishes the dashboard, owner authentication flow, inventory listing and creation, ownership labels, setup/health endpoints, and the first schema for stock movements and contacts.
 
-The next modules should add item editing and archival, stock movement workflows, contact management, purchase and sales documents, valuation reports, and staff roles.
+The private operating modules include stock movements, contacts, purchases, sales, customer orders, WhatsApp updates, valuations, reports and a read-only customer tracking page. Prioritise owner-only operational depth; do not introduce staff accounts, subscriptions or customer logins in the personal edition.

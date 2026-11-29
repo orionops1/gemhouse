@@ -46,6 +46,6 @@ Copy `.env.example` to `.env.local` and provide the environment variables from t
 
 ## Customer orders and WhatsApp
 
-The owner-only order workspace records gem cutting, heat treatment, jewellery orders, repairs and other services. Customers can receive individual read-only order tracking links. WhatsApp updates use an approved Meta utility template and require recorded customer consent.
+The owner-only order workspace records gem cutting, heat treatment, jewellery orders, repairs and other services. Customers can receive individual read-only order tracking links. WhatsApp updates can be prepared for manual sending or sent through the Meta Cloud API with an approved utility template; both require recorded customer consent. Feature branches under `feature/**` are configured not to create Vercel preview deployments, so grouped changes can be merged into `main` in one production release.
 
 See [docs/customer-orders-whatsapp.md](docs/customer-orders-whatsapp.md) for Vercel environment variables, template setup, expiry/revocation behaviour and privacy boundaries.

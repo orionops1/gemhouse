@@ -16,6 +16,7 @@ type LinkData={url:string;expiresAt:string};
 const types:[string,string][]=[["gem_cutting","Gem cutting"],["heat_treatment","Heat treatment"],["jewellery","Jewellery order"],["bespoke_jewellery","Bespoke jewellery"],["repair","Repair"],["resizing","Resizing"],["appraisal","Appraisal / valuation"],["other","Other service"]];
 const statuses:[string,string][]=[["received","Received"],["assessment","Assessment"],["awaiting_approval","Awaiting approval"],["awaiting_payment","Awaiting payment"],["in_progress","In progress"],["with_cutter","With gem cutter"],["heat_treatment","Heat treatment"],["quality_check","Quality check"],["ready_for_collection","Ready for collection"],["dispatched","Dispatched"],["completed","Completed"],["on_hold","On hold"],["cancelled","Cancelled"]];
 const nice=(v:string)=>v.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
+function normalizeWhatsAppNumber(value:string){const digits=value.replace(/\D/g,"");if(value.trim().startsWith("+"))return digits;if(digits.startsWith("00"))return digits.slice(2);if(digits.startsWith("0"))return "94"+digits.slice(1);if(digits.length===9)return "94"+digits;return digits;}
 const money=(amount:string|null,currency:string)=>amount===null?"Not quoted":new Intl.NumberFormat("en-LK",{style:"currency",currency,maximumFractionDigits:2}).format(Number(amount));
 const today=()=>new Date().toISOString().slice(0,10);
 const suggested=()=>"ORD-"+today().replaceAll("-","")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
@@ -26,7 +27,7 @@ export function CustomerOrdersWorkspace(){
  const [whatsappConfigured,setWhatsappConfigured]=useState(false),[whatsappTemplate,setWhatsappTemplate]=useState("gemhouse_order_update");
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [query,setQuery]=useState(""),[filter,setFilter]=useState("all"),[showCreate,setShowCreate]=useState(false),[selectedId,setSelectedId]=useState("");
- const [trackingLink,setTrackingLink]=useState<LinkData|null>(null),[createdLink,setCreatedLink]=useState("");
+ const [trackingLink,setTrackingLink]=useState<LinkData|null>(null),[createdLink,setCreatedLink]=useState(""),[manualWhatsAppUrl,setManualWhatsAppUrl]=useState("");
  const [sendWhatsApp,setSendWhatsApp]=useState(false);
  const [form,setForm]=useState(freshForm);
  const [updateForm,setUpdateForm]=useState({status:"in_progress",message:"",internalNote:"",customerVisible:true});
@@ -57,7 +58,7 @@ export function CustomerOrdersWorkspace(){
    })});
    const body=await response.json();
    if(!response.ok)throw new Error(body.error==="duplicate_order_number"?"That order number already exists.":body.error==="whatsapp_phone_required"?"Add the customer's phone number before recording WhatsApp consent.":body.error||"Unable to create order.");
-   setCreatedLink(body.trackingUrl||"");setSelectedId(body.order.id);setShowCreate(false);setForm(freshForm());await refresh();
+   setCreatedLink(body.trackingUrl||"");setManualWhatsAppUrl("");setSelectedId(body.order.id);setShowCreate(false);setForm(freshForm());await refresh();
   }catch(e){setError(e instanceof Error?e.message:"Unable to create order.");}
   finally{setSaving(false);}
  }
@@ -67,10 +68,22 @@ export function CustomerOrdersWorkspace(){
    const response=await fetch("/api/customer-orders/"+selected.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(updateForm)});
    const body=await response.json();if(!response.ok)throw new Error(body.error||"Unable to update order.");
    let result="Order status and timeline updated.";
+   setManualWhatsAppUrl("");
    if(sendWhatsApp&&updateForm.customerVisible){
-    const sent=await fetch("/api/customer-orders/"+selected.id+"/messages",{method:"POST"});
-    const msg=await sent.json();
-    result=sent.ok?"WhatsApp accepted the order update for delivery.":"Status saved, but WhatsApp was not sent: "+(msg.message||msg.error||"Check the WhatsApp configuration.");
+    const publicMessage=body.update?.message||updateForm.message.trim()||"There is an update to your order.";
+    const prepareDraft=async()=>{
+     const phone=normalizeWhatsAppNumber(selected.customerPhone||"");
+     if(phone.length<8||phone.length>15)throw new Error("The customer's WhatsApp number is not valid.");
+     const statusUrl=await getLink(selected);
+     const text=["Hello "+(selected.customerName||"there")+",","Update for order "+selected.orderNumber+" — "+selected.title+".","Current stage: "+nice(updateForm.status)+".",publicMessage,"Track your order: "+statusUrl].join("\n");
+     setManualWhatsAppUrl("https://wa.me/"+phone+"?text="+encodeURIComponent(text));
+    };
+    if(whatsappConfigured){
+     const sent=await fetch("/api/customer-orders/"+selected.id+"/messages",{method:"POST"});
+     const msg=await sent.json();
+     if(sent.ok)result="WhatsApp accepted the order update. Delivery confirmation is recorded separately by WhatsApp.";
+     else{await prepareDraft();result="The order update was saved. Cloud sending failed, so a WhatsApp draft is ready for you to review and send.";}
+    }else{await prepareDraft();result="The order update was saved. Review the prepared WhatsApp message and press Send in WhatsApp.";}
    }
    setNotice(result);setSendWhatsApp(false);await refresh();
   }catch(e){setError(e instanceof Error?e.message:"Unable to update order.");}
@@ -104,8 +117,9 @@ export function CustomerOrdersWorkspace(){
    <div className="commerce-actions"><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button><button className="primary-button" onClick={()=>setShowCreate(true)}><Plus size={16}/> New order</button></div>
   </header>
   <div className="orders-summary"><div><span>ACTIVE ORDERS</span><strong>{active}</strong></div><div><span>READY FOR COLLECTION</span><strong>{ready}</strong></div><div><span>TOTAL ORDERS</span><strong>{orders.length}</strong></div><div><span>WHATSAPP CONNECTION</span><strong>{whatsappConfigured?"Connected":"Not configured"}</strong></div></div>
-  {!whatsappConfigured?<div className="orders-notice warning"><MessageCircle size={17}/><div><strong>WhatsApp is not connected yet.</strong> Read-only tracking links work independently. Configure Meta WhatsApp Cloud API and approve the <code>{whatsappTemplate}</code> utility template before enabling sends.</div></div>:
+  {!whatsappConfigured?<div className="orders-notice warning"><MessageCircle size={17}/><div><strong>WhatsApp Cloud API is not connected.</strong> You can still prepare a pre-filled WhatsApp message, review it and send it yourself. Read-only tracking links work independently. Configure Meta Cloud API and approve the <code>{whatsappTemplate}</code> utility template for automatic sends.</div></div>:
    <div className="orders-notice"><MessageCircle size={17}/><div><strong>WhatsApp is configured.</strong> Messages use an approved utility template. Only send updates where the customer has agreed to receive them.</div></div>}
+  {manualWhatsAppUrl&&<div className="order-created-link"><MessageCircle size={16}/><strong>WhatsApp message ready:</strong><a className="order-action primary" href={manualWhatsAppUrl} target="_blank" rel="noreferrer">Open WhatsApp to review and send</a><span>Review the message, then press Send in WhatsApp.</span></div>}
   {createdLink&&<div className="order-created-link"><ShieldCheck size={16}/><strong>Order created — share this tracking link:</strong><code>{createdLink}</code><button className="order-action" onClick={()=>void copyText(createdLink)}><Copy size={13}/> Copy</button><a className="order-action" href={createdLink} target="_blank" rel="noreferrer"><ExternalLink size={13}/> Open</a></div>}
   {notice&&<div className="dossier-notice"><ShieldCheck size={15}/>{notice}</div>}{error&&<div className="form-error commerce-error">{error}</div>}
   <section className="orders-panel">
@@ -146,8 +160,8 @@ export function CustomerOrdersWorkspace(){
     <label>Message for customer<textarea value={updateForm.message} onChange={e=>setUpdateForm({...updateForm,message:e.target.value})} placeholder="e.g. Your sapphire has been received by the cutter. We will update you when the cutting is complete."/></label>
     <label>Private note — only visible to you<textarea value={updateForm.internalNote} onChange={e=>setUpdateForm({...updateForm,internalNote:e.target.value})} placeholder="Workshop discussion, service costing, internal details…"/></label>
     <label className="order-form-check"><input type="checkbox" checked={updateForm.customerVisible} onChange={e=>{setUpdateForm({...updateForm,customerVisible:e.target.checked});if(!e.target.checked)setSendWhatsApp(false);}}/> Display this update on the customer's tracking page</label>
-    <label className="order-form-check"><input type="checkbox" checked={sendWhatsApp} disabled={!selected.whatsappConsent||!selected.customerPhone||!whatsappConfigured||!updateForm.customerVisible} onChange={e=>setSendWhatsApp(e.target.checked)}/> Send the latest customer-visible update via WhatsApp</label>
-    {sendWhatsApp&&<small>Uses the approved <code>{whatsappTemplate}</code> utility template, including the customer's tracking link.</small>}
+    <label className="order-form-check"><input type="checkbox" checked={sendWhatsApp} disabled={!selected.whatsappConsent||!selected.customerPhone||!updateForm.customerVisible} onChange={e=>setSendWhatsApp(e.target.checked)}/> {whatsappConfigured?"Send this update via WhatsApp Cloud API":"Prepare a WhatsApp message for manual sending"}</label>
+    {sendWhatsApp&&<small>{whatsappConfigured?<>Uses the approved <code>{whatsappTemplate}</code> utility template and the customer tracking link.</>:<>Opens a pre-filled WhatsApp message. You review it and press Send; customer consent is still required.</>}</small>}
     <button className="primary-button" disabled={saving}>{saving?"Saving…":"Save order update"}</button>
    </form></article>
   </section>}

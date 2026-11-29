@@ -61,6 +61,7 @@ export const stockMovements = pgTable("stock_movements", {
   id:uuid("id").defaultRandom().primaryKey(), userId:text("user_id").notNull().references(()=>user.id,{onDelete:"cascade"}),
   itemId:uuid("item_id").notNull().references(()=>inventoryItems.id,{onDelete:"cascade"}),
   movementType:text("movement_type").notNull(), quantityChange:integer("quantity_change").notNull(),
+  weightChangeCt:numeric("weight_change_ct",{precision:12,scale:3}).notNull().default("0"),
   fromLocation:text("from_location"), toLocation:text("to_location"), reference:text("reference"), notes:text("notes"),
   createdAt:timestamp("created_at").notNull().defaultNow()
 }, t=>[

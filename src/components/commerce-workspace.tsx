@@ -7,7 +7,7 @@ type Mode="purchases"|"sales";
 type Contact={id:string;name:string;company:string|null;contactType:string};
 type Item={id:string;sku:string;name:string;itemType:string;weightCt:string|null;quantity:number;unit:string;status:string;purchaseCostLkr:string|null;ownershipType:string};
 type Line={mode:"new"|"existing";itemId:string;sku:string;name:string;itemType:string;species:string;variety:string;colour:string;form:string;origin:string;weightCt:string;quantity:string;unitCost:string;unitPrice:string;notes:string};
-type Document={id:string;purchaseNumber?:string;invoiceNumber?:string;purchaseAt?:string;purchasedAt?:string;soldAt?:string;currency:string;subtotal:string;fees?:string;discount?:string;total:string;amountPaid:string;paymentStatus:string;reference:string|null;notes:string|null;lines:{id:string;itemId:string;sku:string;name:string;quantity:number;weightCt:string|null;unitCost?:string;unitPrice?:string;lineTotal:string}[]};
+type Document={id:string;purchaseNumber?:string;invoiceNumber?:string;supplierId?:string|null;customerId?:string|null;purchaseAt?:string;purchasedAt?:string;soldAt?:string;currency:string;subtotal:string;fees?:string;discount?:string;total:string;amountPaid:string;paymentStatus:string;reference:string|null;notes:string|null;lines:{id:string;itemId:string;sku:string;name:string;quantity:number;weightCt:string|null;unitCost?:string;unitPrice?:string;lineTotal:string}[]};
 const freshLine=():Line=>({mode:"new",itemId:"",sku:"",name:"",itemType:"gemstone",species:"",variety:"",colour:"",form:"rough",origin:"",weightCt:"",quantity:"1",unitCost:"",unitPrice:"",notes:""});
 const money=(v:string|number,currency="LKR")=>new Intl.NumberFormat("en-LK",{style:"currency",currency,maximumFractionDigits:2}).format(Number(v||0));
 const cap=(v:string)=>v.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
@@ -38,6 +38,11 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
   const [notes,setNotes]=useState("");
   const [lines,setLines]=useState<Line[]>([freshLine()]);
   const [submitting,setSubmitting]=useState(false);
+  const [paymentDocument,setPaymentDocument]=useState<Document|null>(null);
+  const [paymentAmount,setPaymentAmount]=useState("");
+  const [paymentDate,setPaymentDate]=useState(today());
+  const [paymentReference,setPaymentReference]=useState("");
+  const [paymentMethodChoice,setPaymentMethodChoice]=useState("cash");
 
   async function refresh() {
     setLoading(true);setError("");
@@ -63,6 +68,24 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
   const total=Math.max(0,subtotal+(isPurchase?Number(fees)||0:-(Number(discount)||0)));
   const paid=Number(amountPaid)||0;
   const setLine=(index:number,patch:Partial<Line>)=>setLines(all=>all.map((l,i)=>i===index?{...l,...patch}:l));
+  function openPayment(doc:Document) {
+    setPaymentDocument(doc);
+    setPaymentAmount(String(Math.max(0,Number(doc.total)-Number(doc.amountPaid))));
+    setPaymentDate(today());setPaymentReference("");setPaymentMethodChoice("cash");
+  }
+  async function savePayment(e:FormEvent<HTMLFormElement>) {
+    e.preventDefault();if(!paymentDocument)return;setSaving(true);setError("");setNotice("");
+    try {
+      const response=await fetch("/api/"+mode+"/"+paymentDocument.id+"/payments",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({amount:Number(paymentAmount),paidAt:paymentDate,paymentMethod:paymentMethodChoice,reference:paymentReference||undefined})
+      });
+      const body=await response.json();
+      if(!response.ok)throw new Error(body.error==="payment_exceeds_balance"?"Payment is greater than the outstanding balance.":body.error||"Unable to record payment.");
+      setPaymentDocument(null);setNotice("Payment recorded and cashbook updated.");await refresh();
+    } catch(e) {setError(e instanceof Error?e.message:"Unable to record payment.");}
+    finally {setSaving(false);}
+  }
   function reset() {
     setNumber(documentNo(isPurchase?"PUR":"INV"));setContactId("");setDate(today());setCurrency("LKR");setFx("1");
     setFees("0");setDiscount("0");setAmountPaid("0");setPaymentMethod("cash");setReference("");setNotes("");setLines([freshLine()]);
@@ -115,11 +138,17 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
     {notice&&<div className="dossier-notice"><ShieldCheck size={15}/>{notice}</div>}{error&&<div className="form-error commerce-error">{error}</div>}
     <section className="commerce-panel"><div className="commerce-toolbar"><div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={isPurchase?"Search purchase number or reference…":"Search invoice number or reference…"}/></div><span className="record-count">{shown.length} RECORDS</span></div>
       {loading?<div className="table-state"><span className="loader"/> Loading ledger…</div>:shown.length===0?<div className="dossier-empty"><ClipboardList size={25}/><h3>{documents.length===0?(isPurchase?"No purchases recorded yet":"No sales recorded yet"):"No matching records"}</h3><p>{isPurchase?"Record a gemstone purchase to create your acquisition history and update stock automatically.":"Create an invoice for an available stone or parcel. Stock and payments will be updated together."}</p><button className="primary-button" onClick={()=>{reset();setShowForm(true);}}><Plus size={15}/> {isPurchase?"Record first purchase":"Create first invoice"}</button></div>:
-      <div className="commerce-table-wrap"><table className="commerce-table"><thead><tr><th>REFERENCE</th><th>DATE</th><th>{isPurchase?"SUPPLIER":"CUSTOMER"}</th><th>ITEMS</th><th>TOTAL</th><th>PAID</th><th>STATUS</th></tr></thead><tbody>
-        {shown.map(d=><tr key={d.id}><td><strong>{d.purchaseNumber||d.invoiceNumber}</strong><small>{d.reference||"—"}</small></td><td>{new Date(d.purchasedAt||d.soldAt||"").toLocaleDateString("en-LK")}</td><td>{contactOptions.find(c=>c.id===(d as any).supplierId||(c.id===(d as any).customerId))?.name||"—"}</td><td>{d.lines?.length||0} lines</td><td className="commerce-money">{money(d.total,d.currency)}</td><td>{money(d.amountPaid,d.currency)}</td><td><span className={"commerce-status "+d.paymentStatus}>{cap(d.paymentStatus)}</span></td></tr>)}
+      <div className="commerce-table-wrap"><table className="commerce-table"><thead><tr><th>REFERENCE</th><th>DATE</th><th>{isPurchase?"SUPPLIER":"CUSTOMER"}</th><th>ITEMS</th><th>TOTAL</th><th>PAID</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>
+        {shown.map(d=><tr key={d.id}><td><strong>{d.purchaseNumber||d.invoiceNumber}</strong><small>{d.reference||"—"}</small></td><td>{new Date(d.purchasedAt||d.soldAt||"").toLocaleDateString("en-LK")}</td><td>{contacts.find(c=>c.id===(isPurchase?d.supplierId:d.customerId))?.name||"—"}</td><td>{d.lines?.length||0} lines</td><td className="commerce-money">{money(d.total,d.currency)}</td><td>{money(d.amountPaid,d.currency)}</td><td><span className={"commerce-status "+d.paymentStatus}>{cap(d.paymentStatus)}</span></td><td>{Number(d.total)>Number(d.amountPaid)?<button type="button" className="commerce-payment-action" onClick={()=>openPayment(d)}>Record payment</button>:<span className="commerce-paid-label">Settled</span>}</td></tr>)}
       </tbody></table></div>}
     </section>
     <footer className="dossier-footer"><span>GEMHOUSE · {isPurchase?"PURCHASE LEDGER":"SALES LEDGER"}</span><span>Amounts are shown in document currency unless stated otherwise</span></footer>
+    {paymentDocument&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setPaymentDocument(null);}}><section className="item-modal register-modal" role="dialog" aria-modal="true"><div className="modal-heading"><div><span className="eyebrow">PAYMENT SETTLEMENT</span><h2>Record a payment</h2><p>Outstanding balance: {paymentDocument.currency} {Math.max(0,Number(paymentDocument.total)-Number(paymentDocument.amountPaid)).toFixed(2)}</p></div><button className="icon-button" onClick={()=>setPaymentDocument(null)}>×</button></div><form className="item-form" onSubmit={savePayment}><div className="form-grid">
+      <label>Payment amount *<input type="number" min="0.01" max={Math.max(0,Number(paymentDocument.total)-Number(paymentDocument.amountPaid))} step="0.01" required value={paymentAmount} onChange={e=>setPaymentAmount(e.target.value)}/></label>
+      <label>Payment date<input type="date" required value={paymentDate} onChange={e=>setPaymentDate(e.target.value)}/></label>
+      <label>Payment method<select value={paymentMethodChoice} onChange={e=>setPaymentMethodChoice(e.target.value)}><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label>
+      <label>Reference<input value={paymentReference} onChange={e=>setPaymentReference(e.target.value)}/></label>
+    </div>{error&&<div className="form-error">{error}</div>}<div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setPaymentDocument(null)}>Cancel</button><button className="primary-button" disabled={saving}>{saving?"Saving…":"Save payment"}</button></div></form></section></div>}
 
     {showForm&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowForm(false);}}><section className="item-modal commerce-modal" role="dialog" aria-modal="true">
       <div className="modal-heading"><div><span className="eyebrow">{isPurchase?"STOCK ACQUISITION":"SALES & RECEIVABLES"}</span><h2>{isPurchase?"Record a gem purchase":"Create a sales invoice"}</h2><p>{isPurchase?"Select existing stock or create a new specimen directly from the purchase.":"Select available items; stock will be checked again before the invoice is saved."}</p></div><button className="icon-button" onClick={()=>setShowForm(false)}>×</button></div>

@@ -113,7 +113,7 @@ export async function POST(request:Request) {
     }).returning();
     if(!item) return Response.json({error:"inventory_create_failed"},{status:500});
     await getDb().insert(stockMovements).values({
-      userId:owner.id,itemId:item.id,movementType:"opening_balance",quantityChange:item.quantity,
+      userId:owner.id,itemId:item.id,movementType:"opening_balance",quantityChange:item.quantity,weightChangeCt:item.weightCt??"0",
       toLocation:item.location,reference:item.sku,notes:"Initial stock record"
     });
     await recordAudit(owner.id,"inventory_item",item.id,"created",{sku:item.sku,name:item.name,itemType:item.itemType});

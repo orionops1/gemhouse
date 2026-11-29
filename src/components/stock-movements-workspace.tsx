@@ -19,7 +19,7 @@ export function StockMovementsWorkspace(){
   catch(e){setError(e instanceof Error?e.message:"Unable to load stock-control records.");}finally{setLoading(false);}
  }
  useEffect(()=>{void refresh();},[]);
- const available=items.filter(i=>i.status!=="archived"&&i.status!=="sold");
+ const available=items.filter(i=>["in_stock","reserved","out_of_stock"].includes(i.status));
  const selected=items.find(i=>i.id===itemId);
  const shown=useMemo(()=>movements.filter(m=>!query||[m.movementType,m.reference||"",m.fromLocation||"",m.toLocation||"",m.notes||""].some(v=>v.toLowerCase().includes(query.toLowerCase()))||items.some(i=>i.id===m.itemId&&[i.name,i.sku].some(s=>s.toLowerCase().includes(query.toLowerCase())))),[movements,items,query]);
  async function save(e:FormEvent<HTMLFormElement>){

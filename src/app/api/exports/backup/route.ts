@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
-  auditEvents,cashEntries,contacts,gemTests,inventoryItems,itemAttachments,itemValuations,
-  locations,processingJobOutputs,processingJobs,purchaseLines,purchases,saleLines,sales,stockMovements
+  auditEvents,billingDocuments,billingLines,billingPayments,cashEntries,contacts,customerOrderUpdates,customerOrders,
+  gemTests,inventoryItems,itemAttachments,itemValuations,locations,processingJobOutputs,processingJobs,
+  purchaseLines,purchases,saleLines,salePayments,sales,stockMovements,whatsappMessages
 } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
 
@@ -14,7 +15,7 @@ export async function GET(request:Request) {
   if(!owner)return Response.json({error:"unauthorized"},{status:401});
   try{
     const db=getDb();
-    const [items,movements,contactRows,locationRows,valuations,tests,attachments,jobs,jobOutputs,purchaseRows,purchaseLineRows,saleRows,saleLineRows,cashRows,auditRows]=await Promise.all([
+    const [items,movements,contactRows,locationRows,valuations,tests,attachments,jobs,jobOutputs,purchaseRows,purchaseLineRows,saleRows,saleLineRows,salePaymentRows,billingRows,billingLineRows,billingPaymentRows,orderRows,orderUpdateRows,whatsappRows,cashRows,auditRows]=await Promise.all([
       db.select().from(inventoryItems).where(eq(inventoryItems.userId,owner.id)),
       db.select().from(stockMovements).where(eq(stockMovements.userId,owner.id)),
       db.select().from(contacts).where(eq(contacts.userId,owner.id)),
@@ -28,6 +29,13 @@ export async function GET(request:Request) {
       db.select().from(purchaseLines).where(eq(purchaseLines.userId,owner.id)),
       db.select().from(sales).where(eq(sales.userId,owner.id)),
       db.select().from(saleLines).where(eq(saleLines.userId,owner.id)),
+      db.select().from(salePayments).where(eq(salePayments.userId,owner.id)),
+      db.select().from(billingDocuments).where(eq(billingDocuments.userId,owner.id)),
+      db.select().from(billingLines).where(eq(billingLines.userId,owner.id)),
+      db.select().from(billingPayments).where(eq(billingPayments.userId,owner.id)),
+      db.select().from(customerOrders).where(eq(customerOrders.userId,owner.id)),
+      db.select().from(customerOrderUpdates).where(eq(customerOrderUpdates.userId,owner.id)),
+      db.select().from(whatsappMessages).where(eq(whatsappMessages.userId,owner.id)),
       db.select().from(cashEntries).where(eq(cashEntries.userId,owner.id)),
       db.select().from(auditEvents).where(eq(auditEvents.userId,owner.id))
     ]);
@@ -41,13 +49,18 @@ export async function GET(request:Request) {
         inventoryItems:items,stockMovements:movements,contacts:contactRows,locations:locationRows,
         itemValuations:valuations,gemTests:tests,itemAttachments:attachments,
         processingJobs:jobs,processingJobOutputs:jobOutputs,
-        purchases:purchaseRows,purchaseLines:purchaseLineRows,sales:saleRows,saleLines:saleLineRows,
+        purchases:purchaseRows,purchaseLines:purchaseLineRows,sales:saleRows,saleLines:saleLineRows,salePayments:salePaymentRows,
+        billingDocuments:billingRows,billingLines:billingLineRows,billingPayments:billingPaymentRows,
+        customerOrders:orderRows,customerOrderUpdates:orderUpdateRows,whatsappMessages:whatsappRows,
         cashEntries:cashRows,auditEvents:auditRows
       },
       counts:{
         inventoryItems:items.length,stockMovements:movements.length,contacts:contactRows.length,locations:locationRows.length,
         itemValuations:valuations.length,gemTests:tests.length,attachments:attachments.length,
-        processingJobs:jobs.length,purchases:purchaseRows.length,sales:saleRows.length,cashEntries:cashRows.length,auditEvents:auditRows.length
+        processingJobs:jobs.length,purchases:purchaseRows.length,sales:saleRows.length,salePayments:salePaymentRows.length,
+        billingDocuments:billingRows.length,billingLines:billingLineRows.length,billingPayments:billingPaymentRows.length,
+        customerOrders:orderRows.length,customerOrderUpdates:orderUpdateRows.length,whatsappMessages:whatsappRows.length,
+        cashEntries:cashRows.length,auditEvents:auditRows.length
       }
     };
     const date=new Date().toISOString().slice(0,10);

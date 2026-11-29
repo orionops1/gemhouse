@@ -160,9 +160,10 @@ export const purchaseLines = pgTable("purchase_lines", {
 export const sales = pgTable("sales", {
   id:uuid("id").defaultRandom().primaryKey(), userId:text("user_id").notNull().references(()=>user.id,{onDelete:"cascade"}),
   customerId:uuid("customer_id").references(()=>contacts.id,{onDelete:"set null"}),
-  invoiceNumber:text("invoice_number").notNull(), soldAt:date("sold_at").notNull(),
+  invoiceNumber:text("invoice_number").notNull(), soldAt:date("sold_at").notNull(), dueDate:date("due_date"),
   currency:text("currency").notNull().default("LKR"), exchangeRateToLkr:numeric("exchange_rate_to_lkr",{precision:14,scale:6}).notNull().default("1"),
   subtotal:numeric("subtotal",{precision:16,scale:2}).notNull(), discount:numeric("discount",{precision:16,scale:2}).notNull().default("0"),
+  taxRate:numeric("tax_rate",{precision:7,scale:3}).notNull().default("0"), taxAmount:numeric("tax_amount",{precision:16,scale:2}).notNull().default("0"),
   total:numeric("total",{precision:16,scale:2}).notNull(), amountPaid:numeric("amount_paid",{precision:16,scale:2}).notNull().default("0"),
   status:text("status").notNull().default("completed"), paymentStatus:text("payment_status").notNull().default("unpaid"),
   reference:text("reference"), notes:text("notes"), createdAt:timestamp("created_at").notNull().defaultNow(),
@@ -177,6 +178,23 @@ export const saleLines = pgTable("sale_lines", {
   unitPrice:numeric("unit_price",{precision:16,scale:2}).notNull(), costAtSale:numeric("cost_at_sale",{precision:16,scale:2}).notNull().default("0"),
   lineTotal:numeric("line_total",{precision:16,scale:2}).notNull(), notes:text("notes"), createdAt:timestamp("created_at").notNull().defaultNow()
 }, t=>[index("sale_lines_user_sale_idx").on(t.userId,t.saleId),index("sale_lines_item_idx").on(t.itemId)]);
+
+export const salePayments = pgTable("sale_payments", {
+  id:uuid("id").defaultRandom().primaryKey(),
+  userId:text("user_id").notNull().references(()=>user.id,{onDelete:"cascade"}),
+  saleId:uuid("sale_id").notNull().references(()=>sales.id,{onDelete:"cascade"}),
+  receiptNumber:text("receipt_number").notNull(),
+  amount:numeric("amount",{precision:16,scale:2}).notNull(),
+  currency:text("currency").notNull().default("LKR"),
+  paidAt:date("paid_at").notNull(),
+  paymentMethod:text("payment_method").notNull().default("cash"),
+  reference:text("reference"),notes:text("notes"),
+  isOpeningBalance:boolean("is_opening_balance").notNull().default(false),
+  createdAt:timestamp("created_at").notNull().defaultNow()
+}, t=>[
+  uniqueIndex("sale_payments_user_receipt_unique").on(t.userId,t.receiptNumber),
+  index("sale_payments_user_sale_idx").on(t.userId,t.saleId,t.paidAt)
+]);
 
 export const cashEntries = pgTable("cash_entries", {
   id:uuid("id").defaultRandom().primaryKey(), userId:text("user_id").notNull().references(()=>user.id,{onDelete:"cascade"}),

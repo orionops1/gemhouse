@@ -2,9 +2,9 @@
 
 ## Scope
 
-The Billing workspace is for customer service work: gem cutting and polishing, heat treatment, repairs, resizing, jewellery work, valuations, and other agreed charges. Gemstone purchases and stock-reducing gemstone sales remain in their existing Purchases and Sales ledgers.
+The Billing workspace is the combined customer invoice register. Product invoices for gemstones, gem parcels, bracelets, finished jewellery and other stock are created in Sales, which remains the source of truth for inventory deductions and sale revenue. Those product invoices then appear in Billing for customer details, printing, balance tracking, payment history and receipts. Service quotations and invoices for gem cutting and polishing, heat treatment, repairs, resizing, jewellery work, valuations and other agreed charges are created directly in Billing. The two workflows share the customer billing register but never duplicate stock deductions or Cashbook income entries.
 
-A quotation is a customer-facing offer. Converting it creates a new invoice and retains the accepted quotation for reference. An invoice can have one or more payments and receipts. Balances are calculated from the invoice total less recorded payments; a past-due invoice with a balance is shown as overdue.
+A quotation is a customer-facing offer. Converting it creates a new invoice and retains the accepted quotation for reference. An invoice can have one or more payments and receipts. Product-sale receipts are stored against the sale record; service receipts are stored against the service invoice. Balances are calculated from the invoice total less recorded payments; a past-due invoice with a balance is shown as overdue. Sales tax is user-entered and defaults to zero; only the tax rate applicable to the business should be entered.
 
 ## Customer-order linkage
 

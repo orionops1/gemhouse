@@ -26,7 +26,7 @@ Gemhouse manages individual gemstones, gemstone parcels, finished jewellery, pre
 
 ## Billing and customer payments
 
-The Billing workspace manages service quotations, invoices, deposits, balances, and printable payment receipts for cutting, heat treatment, repair, and jewellery work. Linked service-order deposits are carried into the first invoice. New invoice payments are added to the Cashbook automatically. Gemstone sales that reduce inventory remain in the Sales ledger.
+The Billing workspace is the combined register for product invoices and service quotations/invoices. Product sales are created in Sales so inventory and Cashbook entries are recorded once, then appear in Billing for customer details, printing, collections and receipts. Service invoices cover cutting, heat treatment, repairs, resizing, valuation and jewellery work. Linked service-order deposits are carried into the first invoice. New payments are added to the Cashbook automatically.
 
 See [docs/billing-system.md](docs/billing-system.md) for the billing workflow and document rules.
 

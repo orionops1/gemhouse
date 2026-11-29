@@ -439,3 +439,13 @@
  .billing-document-paper{width:100%!important;max-width:none!important;margin:0!important;padding:6mm!important;border:0!important;border-radius:0!important;box-shadow:none!important}
  .billing-paper-brand,.billing-paper-meta,.billing-paper-order,.billing-paper-table,.billing-paper-totals,.billing-paper-terms,.billing-document-paper footer{break-inside:avoid}
 }
+
+/* Inline customer creation shared by Sales and Billing */
+.customer-quick-add-panel{margin:14px 0;padding:16px;border:1px solid #e7e2d9;border-radius:14px;background:#fbfaf7}
+.customer-quick-add-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.customer-quick-add-heading strong{display:block;color:#303b35;font-size:14px;font-weight:700}
+.customer-quick-add-heading p{margin:4px 0 0;color:#818b83;font-size:12px;line-height:1.5}
+.customer-quick-add-panel .form-grid{margin-top:10px}
+.customer-quick-add-panel .modal-actions{margin-top:14px}
+.customer-add-toggle{display:flex;align-items:flex-end}
+@media(max-width:650px){.customer-quick-add-panel{padding:12px}.customer-quick-add-panel .form-grid{grid-template-columns:1fr}}

@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useState} from "react";
+import {ReactNode,useEffect,useState} from "react";
 import Link from "next/link";
 import {ArrowLeft,ArrowRight,BarChart3,Boxes,CalendarDays,ChartNoAxesCombined,Coins,RefreshCw,ShieldCheck,TrendingUp} from "lucide-react";
 
@@ -8,7 +8,7 @@ type Payload={metrics:Metrics;inventoryByType:{type:string;count:number}[];owner
 const fmt=(v:number)=>new Intl.NumberFormat("en-LK",{style:"currency",currency:"LKR",maximumFractionDigits:0}).format(v||0);
 const cap=(v:string)=>v.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
 const monthLabel=(v:string)=>new Date(v+"-01T00:00:00").toLocaleDateString("en-LK",{month:"short",year:"2-digit"});
-function Metric({label,value,icon,sub}:{label:string;value:string;icon:React.ReactNode;sub?:string}){return <article className="report-metric"><div className="report-metric-icon">{icon}</div><span>{label}</span><strong>{value}</strong>{sub&&<small>{sub}</small>}</article>;}
+function Metric({label,value,icon,sub}:{label:string;value:string;icon:ReactNode;sub?:string}){return <article className="report-metric"><div className="report-metric-icon">{icon}</div><span>{label}</span><strong>{value}</strong>{sub&&<small>{sub}</small>}</article>;}
 
 export function ReportsWorkspace(){
  const [data,setData]=useState<Payload|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState("");

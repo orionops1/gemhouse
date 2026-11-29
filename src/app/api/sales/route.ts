@@ -77,6 +77,7 @@ export async function POST(request:Request) {
           .for("update").limit(1);
         if(!item)throw new Error("sale_item_not_found");
         if(item.status!=="in_stock" && item.status!=="reserved")throw new Error("sale_item_not_available");
+        if(item.ownershipType==="customer")throw new Error("customer_owned_item_cannot_be_sold");
         if(item.itemType==="gem_parcel"){
           const availableWeight=Number(item.weightCt??0);
           if(!line.weightCt)throw new Error("parcel_weight_required");
@@ -85,7 +86,7 @@ export async function POST(request:Request) {
           const isFull=availableWeight-line.weightCt<=0.0005;
           const remainingWeight=isFull?0:Number((availableWeight-line.weightCt).toFixed(3));
           const costBasis=Number(item.purchaseCostLkr??0);
-          const allocatedCost=availableWeight>0?costBasis*(line.weightCt/availableWeight):0;
+          const allocatedCost=isFull?costBasis:(availableWeight>0?costBasis*(line.weightCt/availableWeight):0);
           const nextCost=isFull?0:costBasis-allocatedCost;
           await tx.update(inventoryItems).set({
             weightCt:String(remainingWeight),purchaseCostLkr:String(Math.max(0,nextCost)),
@@ -93,7 +94,7 @@ export async function POST(request:Request) {
           }).where(and(eq(inventoryItems.id,item.id),eq(inventoryItems.userId,owner.id)));
           await tx.insert(stockMovements).values({
             userId:owner.id,itemId:item.id,movementType:"sale",quantityChange:isFull?-item.quantity:0,
-            weightChangeCt:String(-line.weightCt),fromLocation:item.location,toLocation:null,reference:v.invoiceNumber,
+            weightChangeCt:String(isFull?-availableWeight:-line.weightCt),fromLocation:item.location,toLocation:null,reference:v.invoiceNumber,
             notes:isFull?"Gem parcel sold in full":`Partial parcel sale: ${line.weightCt.toFixed(3)} ct`
           });
           const allocatedCostInSaleCurrency=allocatedCost/v.exchangeRateToLkr;
@@ -145,7 +146,7 @@ export async function POST(request:Request) {
     const message=error instanceof Error?error.message:"unknown_error";
     if(message.includes("sales_user_invoice_unique"))return Response.json({error:"duplicate_invoice_number"},{status:409});
     if(message==="sale_customer_not_found"||message==="sale_item_not_found")return Response.json({error:message},{status:404});
-    if(["sale_item_not_available","parcel_weight_required","parcel_quantity_must_be_one","insufficient_parcel_weight","insufficient_stock","weight_only_sale_requires_parcel"].includes(message))
+    if(["sale_item_not_available","parcel_weight_required","parcel_quantity_must_be_one","insufficient_parcel_weight","insufficient_stock","weight_only_sale_requires_parcel","customer_owned_item_cannot_be_sold"].includes(message))
       return Response.json({error:message},{status:409});
     console.error("Sale create failed:",error);
     return Response.json({error:"sale_create_failed"},{status:500});

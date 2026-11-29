@@ -27,6 +27,7 @@ const lineSchema=z.object({
   notes:optionalText(1000)
 }).strict().superRefine((v,ctx)=>{
   if(Boolean(v.itemId)===Boolean(v.newItem))ctx.addIssue({code:"custom",message:"Choose one existing item or enter a new item.",path:["itemId"]});
+  if(v.newItem?.itemType==="gem_parcel" && (v.quantity!==1 || !v.weightCt || v.weightCt<=0))ctx.addIssue({code:"custom",message:"A gem parcel is one specimen record and needs a carat weight.",path:["weightCt"]});
 });
 const schema=z.object({
   purchaseNumber:z.string().trim().min(2).max(50),
@@ -103,13 +104,15 @@ export async function POST(request:Request) {
           const [item]=await tx.select().from(inventoryItems).where(and(eq(inventoryItems.id,line.itemId!),eq(inventoryItems.userId,owner.id))).for("update").limit(1);
           if(!item)throw new Error("purchase_item_not_found");
           if(item.status==="archived")throw new Error("purchase_item_archived");
+          if(item.itemType==="gem_parcel" && (line.quantity!==1 || !line.weightCt || line.weightCt<=0))throw new Error("parcel_purchase_requires_one_weighted_parcel");
           itemId=item.id;sku=item.sku;itemLocation=item.location;priorQuantity=item.quantity;
           priorUnitCost=Number(item.purchaseCostLkr??0);priorWeight=Number(item.weightCt??0);
         }
         const feeShare=subtotal>0?(v.fees*(line.unitCost*line.quantity/subtotal))/line.quantity:0;
         const newUnitCostLkr=(line.unitCost+feeShare)*v.exchangeRateToLkr;
-        const newQuantity=priorQuantity+line.quantity;
-        const averageCostLkr=newQuantity>0?((priorUnitCost*priorQuantity)+(newUnitCostLkr*line.quantity))/newQuantity:newUnitCostLkr;
+        const isParcel=line.newItem?.itemType==="gem_parcel";
+        const newQuantity=isParcel?1:priorQuantity+line.quantity;
+        const averageCostLkr=isParcel?priorUnitCost+newUnitCostLkr:(newQuantity>0?((priorUnitCost*priorQuantity)+(newUnitCostLkr*line.quantity))/newQuantity:newUnitCostLkr);
         const [updated]=await tx.update(inventoryItems).set({
           quantity:newQuantity,status:"in_stock",purchaseCostLkr:String(averageCostLkr),costCurrency:"LKR",
           weightCt:line.weightCt!==undefined?String(priorWeight+line.weightCt):undefined,updatedAt:new Date()
@@ -122,8 +125,9 @@ export async function POST(request:Request) {
           unitCost:String(line.unitCost),lineTotal:String(lineTotal),notes:line.notes??null
         });
         await tx.insert(stockMovements).values({
-          userId:owner.id,itemId,movementType:"purchase",quantityChange:line.quantity,
-          toLocation:itemLocation,reference:v.purchaseNumber,notes:"Stock received from purchase"
+          userId:owner.id,itemId,movementType:"purchase",quantityChange:isParcel?0:line.quantity,
+          weightChangeCt:line.weightCt===undefined?"0":String(line.weightCt),
+          toLocation:itemLocation,reference:v.purchaseNumber,notes:isParcel?"Gem parcel weight received":"Stock received from purchase"
         });
         createdItems.push({id:itemId,sku});
       }
@@ -146,7 +150,7 @@ export async function POST(request:Request) {
     const message=error instanceof Error?error.message:"unknown_error";
     if(message.includes("purchases_user_number_unique"))return Response.json({error:"duplicate_purchase_number"},{status:409});
     if(message==="purchase_supplier_not_found"||message==="purchase_item_not_found")return Response.json({error:message},{status:404});
-    if(message==="purchase_item_archived")return Response.json({error:message},{status:400});
+    if(message==="purchase_item_archived"||message==="parcel_purchase_requires_one_weighted_parcel")return Response.json({error:message},{status:400});
     console.error("Purchase create failed:",error);
     return Response.json({error:"purchase_create_failed"},{status:500});
   }

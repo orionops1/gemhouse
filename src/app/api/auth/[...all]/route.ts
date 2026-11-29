@@ -31,8 +31,10 @@ async function handler(request: Request) {
     }
     const supplied = typeof payload.setupKey === "string" ? payload.setupKey : "";
     delete payload.setupKey;
-    const valid = expected.length > 0 && supplied.length === expected.length &&
-      timingSafeEqual(Buffer.from(supplied), Buffer.from(expected));
+    const suppliedBytes = Buffer.from(supplied);
+    const expectedBytes = Buffer.from(expected);
+    const valid = expectedBytes.length > 0 && suppliedBytes.length === expectedBytes.length &&
+      timingSafeEqual(suppliedBytes, expectedBytes);
     if (!valid) {
       return Response.json({ message: "A valid private owner setup key is required." }, { status: 403 });
     }

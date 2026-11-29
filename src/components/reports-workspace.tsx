@@ -20,7 +20,7 @@ export function ReportsWorkspace(){
  const peak=Math.max(1,...data.monthly.flatMap(x=>[x.salesLkr,x.purchasesLkr]));
  return <main className="reports-page">
   <div className="commerce-top"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Gemhouse overview</Link><span><ShieldCheck size={14}/> Owner financial overview</span></div>
-  <header className="commerce-heading"><div className="commerce-icon"><ChartNoAxesCombined size={23}/></div><div><span className="eyebrow">BUSINESS INTELLIGENCE</span><h1>Reports & overview</h1><p>Inventory position, cash performance, outstanding balances and processing results.</p></div><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button></header>
+  <header className="commerce-heading"><div className="commerce-icon"><ChartNoAxesCombined size={23}/></div><div><span className="eyebrow">BUSINESS INTELLIGENCE</span><h1>Reports & overview</h1><p>Inventory position, cash performance, outstanding balances and processing results.</p></div><div className="reports-header-actions"><a className="secondary-button" href="/api/exports/inventory">Inventory CSV</a><button className="secondary-button" onClick={()=>window.location.assign("/api/exports/backup")}>Download full backup</button><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button></div></header>
   <div className="report-section-title"><h2>Inventory position</h2><span>Current active records</span></div>
   <div className="report-metrics-grid">
    <Metric label="ACTIVE STOCK RECORDS" value={m.activeItemCount.toLocaleString("en-LK")} icon={<Boxes size={17}/>} sub={m.totalPieces+" pieces / units"}/>

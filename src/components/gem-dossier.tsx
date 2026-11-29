@@ -19,7 +19,7 @@ type Valuation = {id:string;valuationDate:string;basis:string;currency:string;am
 type Job = {id:string;jobNumber:string;jobType:string;status:string;startedAt:string|null;completedAt:string|null;inputWeightCt:string|null;outputWeightCt:string|null;yieldPercent:string|null;temperatureC:string|null;durationHours:string|null;costLkr:string|null;currency:string;treatmentDetails:string|null;notes:string|null};
 type Movement = {id:string;movementType:string;quantityChange:number;fromLocation:string|null;toLocation:string|null;reference:string|null;notes:string|null;createdAt:string};
 type Dossier = {item:Item;tests:Test[];valuations:Valuation[];processingJobs:Job[];attachments:{id:string;fileName:string;fileUrl:string;attachmentType:string;caption:string|null}[];movements:Movement[]};
-type Tab = "Details" | "Gemology" | "Valuations" | "Processing" | "History";
+type Tab = "Details" | "Gemology" | "Valuations" | "Processing" | "History" | "Files";
 const money = (value:string|number|null|undefined,currency="LKR") => value==null||value===""?"—":new Intl.NumberFormat("en-LK",{style:"currency",currency,maximumFractionDigits:2}).format(Number(value));
 const dateLabel = (value:string|null|undefined) => value?new Date(value).toLocaleDateString("en-LK",{year:"numeric",month:"short",day:"numeric"}):"—";
 const label = (value:string|null|undefined) => value?.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase()) || "—";
@@ -35,6 +35,9 @@ export function GemDossier({id}:{id:string}) {
   const [showTest,setShowTest]=useState(false);
   const [showValuation,setShowValuation]=useState(false);
   const [showJob,setShowJob]=useState(false);
+  const [uploadFile,setUploadFile]=useState<File|null>(null);
+  const [uploadCaption,setUploadCaption]=useState("");
+  const [uploadType,setUploadType]=useState("photo");
   const [edit,setEdit]=useState<Record<string,string>>({});
   const [test,setTest]=useState({instrument:"refractometer",method:"",reading:"",observation:"",interpretation:"",confidence:"medium",reportReference:"",notes:""});
   const [valuation,setValuation]=useState({valuationDate:new Date().toISOString().slice(0,10),basis:"market",currency:"LKR",amount:"",method:"",confidence:"medium",notes:""});
@@ -70,6 +73,24 @@ export function GemDossier({id}:{id:string}) {
     } catch(e) {setError(e instanceof Error?e.message:"Unable to save this record.");}
     finally {setSaving(false);}
   }
+  async function uploadAttachment(e:FormEvent<HTMLFormElement>) {
+    e.preventDefault();if(!uploadFile)return;
+    setSaving(true);setError("");setNotice("");
+    try {
+      const form=new FormData();form.set("itemId",id);form.set("file",uploadFile);form.set("caption",uploadCaption);form.set("attachmentType",uploadType);
+      const response=await fetch("/api/attachments",{method:"POST",body:form});
+      const result=await response.json();
+      if(!response.ok) throw new Error(result.error==="file_too_large"?"File is larger than the 4 MB upload limit.":result.error==="unsupported_file_type"?"Use a JPG, PNG, WebP, AVIF or PDF file.":result.error||"Unable to upload the file.");
+      setUploadFile(null);setUploadCaption("");setNotice("Private file uploaded.");await refresh();
+    } catch(e) {setError(e instanceof Error?e.message:"Unable to upload the file.");}
+    finally {setSaving(false);}
+  }
+  async function deleteAttachment(fileId:string) {
+    if(!window.confirm("Permanently delete this private file?"))return;
+    setError("");setNotice("");
+    try {const response=await fetch("/api/attachments/"+fileId,{method:"DELETE"});const result=await response.json();if(!response.ok)throw new Error(result.error||"Unable to delete file.");setNotice("File deleted.");await refresh();}
+    catch(e){setError(e instanceof Error?e.message:"Unable to delete file.");}
+  }
   async function saveEdit(e:FormEvent<HTMLFormElement>) {
     e.preventDefault();setSaving(true);setError("");setNotice("");
     try {
@@ -85,7 +106,7 @@ export function GemDossier({id}:{id:string}) {
   if(error&&!data) return <main className="dossier-wrap"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Back to Gemhouse</Link><div className="dossier-error"><ShieldCheck size={22}/><h2>Unable to open this record</h2><p>{error}</p><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Try again</button></div></main>;
   if(!data) return null;
   const item=data.item;
-  const tabs:Tab[]=["Details","Gemology","Valuations","Processing","History"];
+  const tabs:Tab[]=["Details","Gemology","Valuations","Processing","History","Files"];
   const updateEdit=(key:string,value:string)=>setEdit(s=>({...s,[key]:value}));
   const field=(title:string,value:string|null|undefined)=> <div className="dossier-field" key={title}><span>{title}</span><strong>{value||"—"}</strong></div>;
   const testName:Record<string,string>={refractometer:"Refractometer",polariscope:"Polariscope",dichroscope:"Dichroscope",spectroscope:"Spectroscope",microscope:"Microscope",chelsea_filter:"Chelsea filter",uv_lamp:"UV lamp",hydrostatic_balance:"Hydrostatic balance",loupe:"Loupe",other:"Other"};
@@ -106,7 +127,7 @@ export function GemDossier({id}:{id:string}) {
     {notice&&<div className="dossier-notice"><ShieldCheck size={15}/>{notice}</div>}
     {error&&<div className="form-error dossier-form-error">{error}</div>}
     <nav className="dossier-tabs" aria-label="Gem dossier sections">
-      {tabs.map(t=><button key={t} className={tab===t?"active":""} onClick={()=>setTab(t)}>{t==="Details"?<Gem size={15}/>:t==="Gemology"?<Sparkles size={15}/>:t==="Valuations"?<ClipboardList size={15}/>:t==="Processing"?<Plus size={15}/>:<History size={15}/>} {t}</button>)}
+      {tabs.map(t=><button key={t} className={tab===t?"active":""} onClick={()=>setTab(t)}>{t==="Details"?<Gem size={15}/>:t==="Gemology"?<Sparkles size={15}/>:t==="Valuations"?<ClipboardList size={15}/>:t==="Processing"?<Plus size={15}/>:t==="History"?<History size={15}/>:<ClipboardList size={15}/>} {t}</button>)}
     </nav>
 
     {tab==="Details"&&<div className="dossier-grid">
@@ -153,6 +174,19 @@ export function GemDossier({id}:{id:string}) {
 
     {tab==="History"&&<section className="dossier-card"><div className="dossier-card-title"><div><h2>Stock custody and movement</h2><p>Receipts, transfers, reservations and adjustments</p></div></div>
       {data.movements.length===0?<div className="dossier-empty"><History size={25}/><h3>No stock movement records</h3><p>The opening balance and future stock transfers will appear here.</p></div>:<div className="dossier-timeline">{data.movements.map(m=><article className="dossier-entry" key={m.id}><div className="dossier-entry-head"><strong>{label(m.movementType)}</strong><time>{dateLabel(m.createdAt)}</time></div><p><b>Quantity change:</b> {m.quantityChange>0?"+":""}{m.quantityChange}</p><p><b>From:</b> {m.fromLocation||"—"} <b>To:</b> {m.toLocation||"—"}</p>{m.reference&&<p><b>Reference:</b> {m.reference}</p>}{m.notes&&<p>{m.notes}</p>}</article>)}</div>}
+    </section>}
+
+    {tab==="Files"&&<section className="dossier-card">
+      <div className="dossier-card-title"><div><h2>Private photographs and documents</h2><p>Identification photographs, microscope images, certificates, invoices and reports</p></div><span className="dossier-private"><ShieldCheck size={13}/> PRIVATE FILES</span></div>
+      <form className="dossier-upload-form" onSubmit={uploadAttachment}>
+        <div className="dossier-upload-row"><label className="dossier-file-picker">Choose file<input type="file" accept="image/jpeg,image/png,image/webp,image/avif,application/pdf" onChange={e=>setUploadFile(e.target.files?.[0]??null)}/></label><span className="dossier-file-name">{uploadFile?uploadFile.name:"No file selected"}</span></div>
+        <div className="dossier-upload-fields"><label>File type<select value={uploadType} onChange={e=>setUploadType(e.target.value)}><option value="photo">Gem photograph</option><option value="microscope_image">Microscope image</option><option value="certificate">Laboratory certificate</option><option value="invoice">Invoice</option><option value="receipt">Receipt</option><option value="report">Report</option><option value="other">Other</option></select></label><label>Caption<input value={uploadCaption} onChange={e=>setUploadCaption(e.target.value)} placeholder="Optional description"/></label><button className="primary-button" type="submit" disabled={!uploadFile||saving}>{saving?"Uploading…":"Upload privately"}</button></div>
+        <p className="dossier-upload-hint">JPG, PNG, WebP, AVIF or PDF · Maximum 4 MB per file</p>
+      </form>
+      {data.attachments.length===0?<div className="dossier-empty"><ClipboardList size={25}/><h3>No files attached</h3><p>Files are stored privately and are served only after your owner session is verified.</p></div>:<div className="dossier-files-grid">{data.attachments.map(file=><article key={file.id} className="dossier-file-card">
+        {file.mimeType?.startsWith("image/")?<a href={"/api/attachments/"+file.id} target="_blank" rel="noreferrer" className="dossier-file-image"><img src={"/api/attachments/"+file.id} alt={file.caption||file.fileName}/></a>:<a href={"/api/attachments/"+file.id} target="_blank" rel="noreferrer" className="dossier-file-document"><ClipboardList size={25}/><span>PDF DOCUMENT</span></a>}
+        <div className="dossier-file-meta"><strong>{file.fileName}</strong><span>{label(file.attachmentType)}{file.caption? " · "+file.caption:""}</span><button type="button" className="dossier-file-delete" onClick={()=>void deleteAttachment(file.id)}>Delete file</button></div>
+      </article>)}</div>}
     </section>}
     <footer className="dossier-footer"><span>GEMHOUSE · PRIVATE GEM DOSSIER</span><span>Data saved in your private workspace</span></footer>
 

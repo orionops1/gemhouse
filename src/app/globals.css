@@ -202,3 +202,7 @@
 .report-empty{font-size:10px;color:#929e96;padding:10px 0}
 @media(max-width:950px){.report-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.cashbook-page,.stock-page,.gemology-page,.reports-page{padding:22px 15px}.cashbook-summary,.gemology-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.cashbook-summary>div:nth-child(2),.gemology-summary>div:nth-child(2){border-right:0}.cashbook-summary>div:nth-child(-n+2),.gemology-summary>div:nth-child(-n+2){border-bottom:1px solid #edf1ee}.stock-summary{grid-template-columns:1fr}.stock-summary>div{border-right:0;border-bottom:1px solid #edf1ee}.stock-summary>div:last-child{border-bottom:0}.report-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.report-metric{padding:12px;min-height:116px}.report-metric>strong{font-size:14px}.report-split{grid-template-columns:1fr}.report-section-title{align-items:flex-start;flex-direction:column}.report-section-title span{font-size:8px}.report-card{padding:14px}.report-month-chart{gap:6px}.report-month-bars{gap:2px}.report-month-column>span{font-size:7px}}
+
+.commerce-payment-action{border:1px solid #dce8dd;background:#f5f9f5;color:#4f7656;border-radius:6px;padding:6px 9px;font-size:8px;font-weight:800;white-space:nowrap}
+.commerce-payment-action:hover{background:#eaf3eb;border-color:#c5d9c8}
+.commerce-paid-label{font-size:8px;font-weight:700;color:#64856a}

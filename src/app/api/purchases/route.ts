@@ -86,9 +86,10 @@ export async function POST(request:Request) {
       if(!purchase)throw new Error("purchase_create_failed");
       const createdItems=[];
       for(const line of v.lines){
-        let itemId:string;let sku:string;let itemLocation:string|null=null;let priorQuantity=0;let priorUnitCost=0;let priorWeight=0;
+        let itemId:string;let sku:string;let itemLocation:string|null=null;let priorQuantity=0;let priorUnitCost=0;let priorWeight=0;let isParcel=false;
         if(line.newItem){
           const ni=line.newItem;
+          isParcel=ni.itemType==="gem_parcel";
           const [item]=await tx.insert(inventoryItems).values({
             userId:owner.id,sku:ni.sku,name:ni.name,itemType:ni.itemType,
             gemstoneSpecies:ni.gemstoneSpecies??null,variety:ni.variety??null,colour:ni.colour??null,
@@ -105,12 +106,11 @@ export async function POST(request:Request) {
           if(!item)throw new Error("purchase_item_not_found");
           if(item.status==="archived")throw new Error("purchase_item_archived");
           if(item.itemType==="gem_parcel" && (line.quantity!==1 || !line.weightCt || line.weightCt<=0))throw new Error("parcel_purchase_requires_one_weighted_parcel");
-          itemId=item.id;sku=item.sku;itemLocation=item.location;priorQuantity=item.quantity;
+          itemId=item.id;sku=item.sku;itemLocation=item.location;priorQuantity=item.quantity;isParcel=item.itemType==="gem_parcel";
           priorUnitCost=Number(item.purchaseCostLkr??0);priorWeight=Number(item.weightCt??0);
         }
         const feeShare=subtotal>0?(v.fees*(line.unitCost*line.quantity/subtotal))/line.quantity:0;
         const newUnitCostLkr=(line.unitCost+feeShare)*v.exchangeRateToLkr;
-        const isParcel=line.newItem?.itemType==="gem_parcel";
         const newQuantity=isParcel?1:priorQuantity+line.quantity;
         const averageCostLkr=isParcel?priorUnitCost+newUnitCostLkr:(newQuantity>0?((priorUnitCost*priorQuantity)+(newUnitCostLkr*line.quantity))/newQuantity:newUnitCostLkr);
         const [updated]=await tx.update(inventoryItems).set({

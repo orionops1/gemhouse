@@ -1,0 +1,153 @@
+import { and, desc, eq } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/lib/db";
+import { getTransactionalDb } from "@/lib/db/transaction";
+import { auditEvents, contacts, inventoryItems, purchaseLines, purchases, stockMovements, cashEntries } from "@/lib/db/schema";
+import { getOwner } from "@/lib/api/owner";
+
+export const dynamic="force-dynamic";
+
+const optionalNumber=(max=100000000000)=>z.preprocess(v=>v===""||v===null?undefined:v,z.coerce.number().finite().min(0).max(max).optional());
+const optionalText=(max:number)=>z.preprocess(v=>v===""||v===null?undefined:v,z.string().trim().max(max).optional());
+const newItemSchema=z.object({
+  sku:z.string().trim().min(2).max(40),name:z.string().trim().min(2).max(160),
+  itemType:z.enum(["gemstone","gem_parcel","jewellery","precious_metal","tool","workshop_material"]).default("gemstone"),
+  gemstoneSpecies:optionalText(80),variety:optionalText(80),colour:optionalText(60),treatment:optionalText(120),
+  cutShape:optionalText(80),form:optionalText(60),origin:optionalText(120),transparency:optionalText(60),
+  clarityGrade:optionalText(60),cutStyle:optionalText(80),cutQuality:optionalText(80),
+  weightCt:optionalNumber(100000),location:optionalText(120),
+  ownershipType:z.enum(["business","customer","consignment"]).default("business"),
+  ownerName:optionalText(160),notes:optionalText(3000)
+}).strict();
+const lineSchema=z.object({
+  itemId:z.string().uuid().optional(),newItem:newItemSchema.optional(),
+  quantity:z.coerce.number().int().min(1).max(1000000),
+  weightCt:optionalNumber(100000),
+  unitCost:z.coerce.number().finite().positive().max(100000000000),
+  notes:optionalText(1000)
+}).strict().superRefine((v,ctx)=>{
+  if(Boolean(v.itemId)===Boolean(v.newItem))ctx.addIssue({code:"custom",message:"Choose one existing item or enter a new item.",path:["itemId"]});
+});
+const schema=z.object({
+  purchaseNumber:z.string().trim().min(2).max(50),
+  supplierId:z.string().uuid().optional(),
+  purchasedAt:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  currency:z.enum(["LKR","USD","EUR","GBP","AED"]).default("LKR"),
+  exchangeRateToLkr:z.coerce.number().finite().positive().max(100000000).default(1),
+  fees:z.coerce.number().finite().min(0).max(100000000000).default(0),
+  amountPaid:z.coerce.number().finite().min(0).max(100000000000).default(0),
+  paymentMethod:optionalText(80),reference:optionalText(160),notes:optionalText(3000),
+  lines:z.array(lineSchema).min(1).max(100)
+}).strict();
+
+export async function GET(request:Request) {
+  const owner=await getOwner(request);
+  if(!owner)return Response.json({error:"unauthorized"},{status:401});
+  try{
+    const rows=await getDb().select().from(purchases).where(eq(purchases.userId,owner.id)).orderBy(desc(purchases.purchasedAt)).limit(500);
+    const ids=rows.map(row=>row.id);
+    const lines=ids.length?await getDb().select({
+      id:purchaseLines.id,purchaseId:purchaseLines.purchaseId,itemId:inventoryItems.id,
+      sku:inventoryItems.sku,name:inventoryItems.name,quantity:purchaseLines.quantity,
+      weightCt:purchaseLines.weightCt,unitCost:purchaseLines.unitCost,lineTotal:purchaseLines.lineTotal,
+      notes:purchaseLines.notes
+    }).from(purchaseLines).innerJoin(inventoryItems,eq(purchaseLines.itemId,inventoryItems.id))
+      .where(and(eq(purchaseLines.userId,owner.id))):[];
+    return Response.json({purchases:rows.map(row=>({...row,lines:lines.filter(line=>line.purchaseId===row.id)}))});
+  }catch(error){console.error("Purchases read failed:",error);return Response.json({error:"purchases_unavailable"},{status:503});}
+}
+
+export async function POST(request:Request) {
+  const owner=await getOwner(request);
+  if(!owner)return Response.json({error:"unauthorized"},{status:401});
+  try{
+    const parsed=schema.safeParse(await request.json());
+    if(!parsed.success)return Response.json({error:"invalid_input",details:parsed.error.flatten()},{status:400});
+    const v=parsed.data;
+    if(v.amountPaid>v.fees+v.lines.reduce((sum,line)=>sum+line.unitCost*line.quantity,0))
+      return Response.json({error:"payment_exceeds_total"},{status:400});
+    if(new Set(v.lines.filter(line=>line.itemId).map(line=>line.itemId)).size!==v.lines.filter(line=>line.itemId).length)
+      return Response.json({error:"duplicate_item_line"},{status:400});
+    const subtotal=v.lines.reduce((sum,line)=>sum+line.unitCost*line.quantity,0);
+    const total=subtotal+v.fees;
+    const paymentStatus=v.amountPaid===0?"unpaid":v.amountPaid>=total?"paid":"partial";
+    const result=await getTransactionalDb().transaction(async tx=>{
+      if(v.supplierId){
+        const [supplier]=await tx.select({id:contacts.id}).from(contacts).where(and(eq(contacts.id,v.supplierId),eq(contacts.userId,owner.id))).limit(1);
+        if(!supplier)throw new Error("purchase_supplier_not_found");
+      }
+      const [purchase]=await tx.insert(purchases).values({
+        userId:owner.id,supplierId:v.supplierId??null,purchaseNumber:v.purchaseNumber,purchasedAt:v.purchasedAt,
+        currency:v.currency,exchangeRateToLkr:String(v.exchangeRateToLkr),subtotal:String(subtotal),fees:String(v.fees),
+        total:String(total),amountPaid:String(v.amountPaid),status:"received",paymentStatus,
+        reference:v.reference??null,notes:v.notes??null
+      }).returning();
+      if(!purchase)throw new Error("purchase_create_failed");
+      const createdItems=[];
+      for(const line of v.lines){
+        let itemId:string;let sku:string;let itemLocation:string|null=null;let priorQuantity=0;let priorUnitCost=0;let priorWeight=0;
+        if(line.newItem){
+          const ni=line.newItem;
+          const [item]=await tx.insert(inventoryItems).values({
+            userId:owner.id,sku:ni.sku,name:ni.name,itemType:ni.itemType,
+            gemstoneSpecies:ni.gemstoneSpecies??null,variety:ni.variety??null,colour:ni.colour??null,
+            treatment:ni.treatment??null,cutShape:ni.cutShape??null,form:ni.form??null,origin:ni.origin??null,
+            transparency:ni.transparency??null,clarityGrade:ni.clarityGrade??null,cutStyle:ni.cutStyle??null,
+            cutQuality:ni.cutQuality??null,weightCt:ni.weightCt===undefined?(line.weightCt===undefined?null:String(line.weightCt)):String(ni.weightCt),
+            quantity:0,unit:"pcs",ownershipType:ni.ownershipType,ownerName:ni.ownerName??null,
+            location:ni.location??null,status:"in_stock",notes:ni.notes??null,costCurrency:"LKR"
+          }).returning({id:inventoryItems.id,sku:inventoryItems.sku,location:inventoryItems.location});
+          if(!item)throw new Error("purchase_item_create_failed");
+          itemId=item.id;sku=item.sku;itemLocation=item.location;
+        }else{
+          const [item]=await tx.select().from(inventoryItems).where(and(eq(inventoryItems.id,line.itemId!),eq(inventoryItems.userId,owner.id))).for("update").limit(1);
+          if(!item)throw new Error("purchase_item_not_found");
+          if(item.status==="archived")throw new Error("purchase_item_archived");
+          itemId=item.id;sku=item.sku;itemLocation=item.location;priorQuantity=item.quantity;
+          priorUnitCost=Number(item.purchaseCostLkr??0);priorWeight=Number(item.weightCt??0);
+        }
+        const feeShare=subtotal>0?(v.fees*(line.unitCost*line.quantity/subtotal))/line.quantity:0;
+        const newUnitCostLkr=(line.unitCost+feeShare)*v.exchangeRateToLkr;
+        const newQuantity=priorQuantity+line.quantity;
+        const averageCostLkr=newQuantity>0?((priorUnitCost*priorQuantity)+(newUnitCostLkr*line.quantity))/newQuantity:newUnitCostLkr;
+        const [updated]=await tx.update(inventoryItems).set({
+          quantity:newQuantity,status:"in_stock",purchaseCostLkr:String(averageCostLkr),costCurrency:"LKR",
+          weightCt:line.weightCt!==undefined?String(priorWeight+line.weightCt):undefined,updatedAt:new Date()
+        }).where(and(eq(inventoryItems.id,itemId),eq(inventoryItems.userId,owner.id))).returning({id:inventoryItems.id});
+        if(!updated)throw new Error("purchase_stock_update_failed");
+        const lineTotal=line.unitCost*line.quantity;
+        await tx.insert(purchaseLines).values({
+          userId:owner.id,purchaseId:purchase.id,itemId,quantity:line.quantity,
+          weightCt:line.weightCt===undefined?null:String(line.weightCt),
+          unitCost:String(line.unitCost),lineTotal:String(lineTotal),notes:line.notes??null
+        });
+        await tx.insert(stockMovements).values({
+          userId:owner.id,itemId,movementType:"purchase",quantityChange:line.quantity,
+          toLocation:itemLocation,reference:v.purchaseNumber,notes:"Stock received from purchase"
+        });
+        createdItems.push({id:itemId,sku});
+      }
+      if(v.amountPaid>0){
+        await tx.insert(cashEntries).values({
+          userId:owner.id,entryType:"expense",category:"gem_purchase",entryDate:v.purchasedAt,
+          description:"Purchase "+v.purchaseNumber,amount:String(v.amountPaid),currency:v.currency,
+          exchangeRateToLkr:String(v.exchangeRateToLkr),contactId:v.supplierId??null,
+          purchaseId:purchase.id,paymentMethod:v.paymentMethod??null,reference:v.reference??null
+        });
+      }
+      await tx.insert(auditEvents).values({
+        userId:owner.id,entityType:"purchase",entityId:purchase.id,action:"created",
+        details:{purchaseNumber:v.purchaseNumber,lineCount:v.lines.length,total,currency:v.currency,createdItems}
+      });
+      return {purchase,items:createdItems};
+    });
+    return Response.json(result,{status:201});
+  }catch(error){
+    const message=error instanceof Error?error.message:"unknown_error";
+    if(message.includes("purchases_user_number_unique"))return Response.json({error:"duplicate_purchase_number"},{status:409});
+    if(message==="purchase_supplier_not_found"||message==="purchase_item_not_found")return Response.json({error:message},{status:404});
+    if(message==="purchase_item_archived")return Response.json({error:message},{status:400});
+    console.error("Purchase create failed:",error);
+    return Response.json({error:"purchase_create_failed"},{status:500});
+  }
+}

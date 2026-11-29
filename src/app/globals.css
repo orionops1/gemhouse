@@ -97,3 +97,29 @@
 .dossier-output-row label{display:grid;gap:6px;font-size:9px;font-weight:700;color:#65746a}.dossier-output-row select,.dossier-output-row input{height:36px;width:100%;min-width:0;border:1px solid #dfe7e1;border-radius:7px;background:white;padding:0 8px;font-size:10px;color:#46564b}
 .dossier-output-remove{border:0;background:transparent;color:#9c6558;font-size:8px;text-decoration:underline;text-underline-offset:3px;height:34px}
 @media(max-width:560px){.dossier-output-row{grid-template-columns:1fr 1fr}.dossier-output-row label:first-child{grid-column:1/-1}.dossier-output-remove{justify-self:start}}
+
+/* Private management registers */
+.register-page{max-width:1320px;margin:0 auto;padding:30px 34px 36px;color:var(--ink)}
+.register-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}.register-top>span{display:flex;align-items:center;gap:7px;color:#6b806f;font-size:9px}
+.register-heading{display:flex;align-items:center;gap:15px;margin-bottom:20px}.register-icon{width:50px;height:50px;display:grid;place-items:center;flex:none;border-radius:13px;background:#eaf2ec;border:1px solid #deeadf;color:#4e785a}
+.register-heading>div:nth-child(2){flex:1;min-width:0}.register-heading h1{font-family:'Manrope',sans-serif;font-size:29px;letter-spacing:-.045em;margin:6px 0 4px;color:#1d3025}.register-heading p{font-size:11px;color:#7f8c84;margin:0}.register-heading-actions{display:flex;gap:8px}
+.register-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#fff;border:1px solid var(--line);border-radius:9px;margin-bottom:14px}
+.register-summary>div{padding:13px 17px;border-right:1px solid #edf1ee}.register-summary>div:last-child{border:0}
+.register-summary span{display:block;color:#8b978e;font-size:8px;letter-spacing:.1em;font-weight:800;margin-bottom:6px}.register-summary strong{font-family:'Manrope',sans-serif;color:#354c3a;font-size:14px}
+.register-panel{border:1px solid var(--line);border-radius:10px;background:white;overflow:hidden;min-height:280px}
+.register-tools{display:flex;align-items:center;gap:11px;padding:13px 17px;border-bottom:1px solid var(--line)}
+.register-tools .search-box{max-width:380px}.register-tools .record-count{margin-left:auto}
+.register-list{display:grid}.register-record{display:flex;align-items:center;gap:13px;padding:15px 18px;border-bottom:1px solid #eff2ef}.register-record:last-child{border-bottom:0}
+.register-record-icon{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:8px;background:#f0f5f1;color:#567a60}
+.register-record-main{flex:1;min-width:0;display:grid;gap:3px}.register-record-main strong{font-size:11px;color:#35463b}.register-record-main span,.register-record-main small{font-size:9px;color:#86938b;overflow-wrap:anywhere}
+.register-record-contact{display:grid;gap:4px;min-width:150px}.register-record-contact span{font-size:9px;color:#708077}
+.register-type-pill,.register-secure-pill{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border-radius:20px;background:#eff5f0;color:#55745b;font-size:8px;font-weight:700;white-space:nowrap}
+.register-location-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:17px}
+.register-location-card{display:grid;grid-template-columns:auto 1fr auto;align-items:start;gap:10px;border:1px solid #e9efea;border-radius:8px;padding:14px;min-width:0}
+.register-location-icon{width:31px;height:31px;display:grid;place-items:center;border-radius:8px;background:#f0f5f1;color:#56785e}
+.register-location-main{display:grid;gap:4px;min-width:0}.register-location-main span{font-size:8px;letter-spacing:.12em;color:#a18a5e;font-weight:800}.register-location-main strong{font-size:11px;color:#3a4c40;overflow-wrap:anywhere}.register-location-main small{font-size:9px;color:#8c9991}
+.register-location-card p{grid-column:1/-1;margin:0;font-size:9px;line-height:1.5;color:#88958d}
+.register-secure-check{display:flex!important;align-items:center;gap:8px!important;height:38px}.register-secure-check input{width:auto!important;height:auto!important;accent-color:#477452}
+.register-error{margin-bottom:12px}.register-modal{max-width:650px}
+@media(max-width:900px){.register-location-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.register-heading{flex-wrap:wrap}.register-heading-actions{width:100%;justify-content:flex-end}}
+@media(max-width:600px){.register-page{padding:22px 15px}.register-heading{align-items:flex-start}.register-heading h1{font-size:24px}.register-summary{grid-template-columns:1fr}.register-summary>div{border-right:0;border-bottom:1px solid #edf1ee}.register-summary>div:last-child{border-bottom:0}.register-tools{flex-wrap:wrap}.register-tools .search-box{max-width:none;flex-basis:100%}.register-list .register-record{align-items:flex-start;flex-wrap:wrap;padding:13px}.register-record-contact{min-width:0;flex-basis:calc(100% - 50px);margin-left:47px}.register-type-pill{margin-left:47px}.register-location-grid{grid-template-columns:1fr;padding:12px}.register-heading-actions button{flex:1}}

@@ -1,11 +1,13 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getTransactionalDb } from "@/lib/db/transaction";
-import { auditEvents, cashEntries, sales } from "@/lib/db/schema";
+import { auditEvents, cashEntries, salePayments, sales } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
 
 export const dynamic="force-dynamic";
+const optionalText=(max:number)=>z.preprocess(value=>value===""||value===null?undefined:value,z.string().trim().max(max).optional());
 const schema=z.object({
+  receiptNumber:optionalText(60),
   amount:z.coerce.number().finite().positive().max(100000000000),
   paidAt:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   paymentMethod:z.string().trim().max(80).optional(),
@@ -31,6 +33,12 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
       const paymentStatus=paid>=total?"paid":"partial";
       const [updated]=await tx.update(sales).set({amountPaid:String(paid),paymentStatus,updatedAt:new Date()})
         .where(and(eq(sales.id,id),eq(sales.userId,owner.id))).returning();
+      const receiptNumber=v.receiptNumber??("RCT-"+v.paidAt.replaceAll("-","")+"-"+sale.id.slice(0,6).toUpperCase()+"-"+Date.now().toString().slice(-4));
+      const [payment]=await tx.insert(salePayments).values({
+        userId:owner.id,saleId:sale.id,receiptNumber,amount:String(v.amount),
+        currency:sale.currency,paidAt:v.paidAt,paymentMethod:v.paymentMethod??"cash",
+        reference:v.reference??null,notes:v.notes??null,isOpeningBalance:false
+      }).returning();
       const [entry]=await tx.insert(cashEntries).values({
         userId:owner.id,entryType:"income",category:"gem_sale",entryDate:v.paidAt,
         description:"Payment for invoice "+sale.invoiceNumber,amount:String(v.amount),
@@ -42,13 +50,14 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
         userId:owner.id,entityType:"sale",entityId:sale.id,action:"payment_received",
         details:{amount:v.amount,currency:sale.currency,paymentStatus,reference:v.reference??null}
       });
-      return {sale:updated,entry,remaining:Math.max(0,total-paid)};
+      return {sale:updated,payment,entry,remaining:Math.max(0,total-paid)};
     });
     return Response.json(payment,{status:201});
   }catch(error){
     const message=error instanceof Error?error.message:"unknown_error";
     if(message==="sale_not_found")return Response.json({error:message},{status:404});
-    if(message==="payment_exceeds_balance")return Response.json({error:message},{status:409});
+    if(message==="payment_exceeds_balance"||message.includes("sale_payments_user_receipt_unique"))
+      return Response.json({error:message.includes("sale_payments_user_receipt_unique")?"duplicate_receipt_number":message},{status:409});
     console.error("Sale payment failed:",error);
     return Response.json({error:"sale_payment_failed"},{status:500});
   }

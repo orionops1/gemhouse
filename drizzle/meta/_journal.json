@@ -15,6 +15,13 @@
       "when": 1795986000000,
       "tag": "0002_billing_system",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796040000000,
+      "tag": "0003_product_billing",
+      "breakpoints": true
     }
   ]
 }

@@ -1,13 +1,14 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getTransactionalDb } from "@/lib/db/transaction";
-import { auditEvents, cashEntries, contacts, inventoryItems, saleLines, sales, stockMovements } from "@/lib/db/schema";
+import { auditEvents, cashEntries, contacts, inventoryItems, saleLines, salePayments, sales, stockMovements } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
 
 export const dynamic="force-dynamic";
 
 const optionalText=(max:number)=>z.preprocess(v=>v===""||v===null?undefined:v,z.string().trim().max(max).optional());
+const optionalDate=z.preprocess(v=>v===""||v===null?undefined:v,z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional());
 const lineSchema=z.object({
   itemId:z.string().uuid(),
   quantity:z.coerce.number().int().min(1).max(1000000).default(1),
@@ -17,11 +18,13 @@ const lineSchema=z.object({
 }).strict();
 const schema=z.object({
   invoiceNumber:z.string().trim().min(2).max(50),
-  customerId:z.string().uuid().optional(),
+  customerId:z.string().uuid(),
   soldAt:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  dueDate:optionalDate,
   currency:z.enum(["LKR","USD","EUR","GBP","AED"]).default("LKR"),
   exchangeRateToLkr:z.coerce.number().finite().positive().max(100000000).default(1),
   discount:z.coerce.number().finite().min(0).max(100000000000).default(0),
+  taxRate:z.coerce.number().finite().min(0).max(100).default(0),
   amountPaid:z.coerce.number().finite().min(0).max(100000000000).default(0),
   paymentMethod:optionalText(80),reference:optionalText(160),notes:optionalText(3000),
   lines:z.array(lineSchema).min(1).max(100)
@@ -32,13 +35,21 @@ export async function GET(request:Request) {
   if(!owner)return Response.json({error:"unauthorized"},{status:401});
   try{
     const rows=await getDb().select().from(sales).where(eq(sales.userId,owner.id)).orderBy(desc(sales.soldAt)).limit(500);
-    const lines=rows.length?await getDb().select({
-      id:saleLines.id,saleId:saleLines.saleId,itemId:inventoryItems.id,sku:inventoryItems.sku,
-      name:inventoryItems.name,quantity:saleLines.quantity,weightCt:saleLines.weightCt,
-      unitPrice:saleLines.unitPrice,costAtSale:saleLines.costAtSale,lineTotal:saleLines.lineTotal,notes:saleLines.notes
-    }).from(saleLines).innerJoin(inventoryItems,eq(saleLines.itemId,inventoryItems.id))
-      .where(eq(saleLines.userId,owner.id)):[];
-    return Response.json({sales:rows.map(row=>({...row,lines:lines.filter(line=>line.saleId===row.id)}))});
+    const [lines,payments]=rows.length?await Promise.all([
+      getDb().select({
+        id:saleLines.id,saleId:saleLines.saleId,itemId:inventoryItems.id,sku:inventoryItems.sku,
+        name:inventoryItems.name,unit:inventoryItems.unit,quantity:saleLines.quantity,weightCt:saleLines.weightCt,
+        unitPrice:saleLines.unitPrice,costAtSale:saleLines.costAtSale,lineTotal:saleLines.lineTotal,notes:saleLines.notes
+      }).from(saleLines).innerJoin(inventoryItems,eq(saleLines.itemId,inventoryItems.id))
+        .where(eq(saleLines.userId,owner.id)),
+      getDb().select().from(salePayments)
+        .where(and(eq(salePayments.userId,owner.id),inArray(salePayments.saleId,rows.map(row=>row.id))))
+        .orderBy(desc(salePayments.paidAt),desc(salePayments.createdAt))
+    ]):[[],[]];
+    return Response.json({sales:rows.map(row=>({...row,
+      lines:lines.filter(line=>line.saleId===row.id),
+      payments:payments.filter(payment=>payment.saleId===row.id)
+    }))});
   }catch(error){console.error("Sales read failed:",error);return Response.json({error:"sales_unavailable"},{status:503});}
 }
 
@@ -51,22 +62,23 @@ export async function POST(request:Request) {
     const v=parsed.data;
     if(new Set(v.lines.map(line=>line.itemId)).size!==v.lines.length)
       return Response.json({error:"duplicate_item_line"},{status:400});
-    const subtotal=v.lines.reduce((sum,line)=>sum+line.unitPrice*line.quantity,0);
+    const subtotal=Math.round((v.lines.reduce((sum,line)=>sum+line.unitPrice*line.quantity,0)+Number.EPSILON)*100)/100;
     if(v.discount>subtotal)return Response.json({error:"discount_exceeds_subtotal"},{status:400});
-    const total=subtotal-v.discount;
+    const taxable=Math.max(0,subtotal-v.discount);
+    const taxAmount=Math.round((taxable*v.taxRate/100+Number.EPSILON)*100)/100;
+    const total=Math.round((taxable+taxAmount+Number.EPSILON)*100)/100;
     if(v.amountPaid>total)return Response.json({error:"payment_exceeds_total"},{status:400});
     const paymentStatus=v.amountPaid===0?"unpaid":v.amountPaid>=total?"paid":"partial";
 
     const result=await getTransactionalDb().transaction(async tx=>{
-      if(v.customerId){
-        const [customer]=await tx.select({id:contacts.id}).from(contacts)
-          .where(and(eq(contacts.id,v.customerId),eq(contacts.userId,owner.id))).limit(1);
-        if(!customer)throw new Error("sale_customer_not_found");
-      }
+      const [customer]=await tx.select({id:contacts.id}).from(contacts)
+        .where(and(eq(contacts.id,v.customerId),eq(contacts.userId,owner.id))).limit(1);
+      if(!customer)throw new Error("sale_customer_not_found");
       const [sale]=await tx.insert(sales).values({
-        userId:owner.id,customerId:v.customerId??null,invoiceNumber:v.invoiceNumber,soldAt:v.soldAt,
+        userId:owner.id,customerId:v.customerId,invoiceNumber:v.invoiceNumber,soldAt:v.soldAt,dueDate:v.dueDate??null,
         currency:v.currency,exchangeRateToLkr:String(v.exchangeRateToLkr),subtotal:String(subtotal),
-        discount:String(v.discount),total:String(total),amountPaid:String(v.amountPaid),status:"completed",
+        discount:String(v.discount),taxRate:String(v.taxRate),taxAmount:String(taxAmount),
+        total:String(total),amountPaid:String(v.amountPaid),status:"completed",
         paymentStatus,reference:v.reference??null,notes:v.notes??null
       }).returning();
       if(!sale)throw new Error("sale_create_failed");
@@ -128,6 +140,12 @@ export async function POST(request:Request) {
         }
       }
       if(v.amountPaid>0){
+        await tx.insert(salePayments).values({
+          userId:owner.id,saleId:sale.id,
+          receiptNumber:"RCT-"+v.soldAt.replaceAll("-","")+"-"+sale.id.slice(0,8).toUpperCase(),
+          amount:String(v.amountPaid),currency:v.currency,paidAt:v.soldAt,
+          paymentMethod:v.paymentMethod??"cash",reference:v.reference??null,notes:null,isOpeningBalance:false
+        });
         await tx.insert(cashEntries).values({
           userId:owner.id,entryType:"income",category:"gem_sale",entryDate:v.soldAt,
           description:"Sale "+v.invoiceNumber,amount:String(v.amountPaid),currency:v.currency,

@@ -1,7 +1,8 @@
 "use client";
 import {FormEvent,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
-import {ArrowLeft,MessageCircle,Plus,Printer,Receipt,RefreshCw,Search,ShieldCheck,X} from "lucide-react";
+import {ArrowLeft,MessageCircle,Plus,Printer,Receipt,RefreshCw,Search,ShieldCheck,ShoppingCart,X} from "lucide-react";
+import {CustomerQuickAdd} from "@/components/customer-quick-add";
 
 type Contact={id:string;name:string;company:string|null;phone:string|null;email:string|null;address:string|null;contactType:string};
 type Order={id:string;orderNumber:string;title:string;orderType:string;customerId:string;currency:string;quotedAmount:string|null;depositPaid:string;dueDate:string|null};
@@ -9,12 +10,19 @@ type LineForm={lineType:string;description:string;quantity:string;unit:string;un
 type BillingLine={id:string;lineType:string;description:string;quantity:string;unit:string;unitPrice:string;lineTotal:string;notes:string|null};
 type Payment={id:string;receiptNumber:string;amount:string;currency:string;paidAt:string;paymentMethod:string;reference:string|null;notes:string|null;isOpeningBalance:boolean};
 type Document={
- id:string;customerId:string;customerOrderId:string|null;documentNumber:string;documentType:string;status:string;
+ id:string;source:"service"|"sale";customerId:string;customerOrderId:string|null;documentNumber:string;documentType:string;status:string;
  issueDate:string;dueDate:string|null;currency:string;exchangeRateToLkr:string;subtotal:string;discount:string;
  taxRate:string;taxAmount:string;total:string;amountPaid:string;convertedToInvoiceNumber:string|null;
  terms:string|null;notes:string|null;customerName:string|null;customerCompany:string|null;customerPhone:string|null;
  customerEmail:string|null;customerAddress:string|null;orderNumber:string|null;orderTitle:string|null;
  orderType:string|null;lines:BillingLine[];payments:Payment[];
+};
+type SaleRecord={
+ id:string;customerId:string|null;invoiceNumber:string;soldAt:string;dueDate:string|null;currency:string;exchangeRateToLkr:string;
+ subtotal:string;discount:string;taxRate:string;taxAmount:string;total:string;amountPaid:string;
+ paymentStatus:string;reference:string|null;notes:string|null;
+ lines:{id:string;sku:string;name:string;unit:string;quantity:number;weightCt:string|null;unitPrice:string;lineTotal:string;notes:string|null}[];
+ payments:Payment[];
 };
 const today=()=>new Date().toISOString().slice(0,10);
 const number=(prefix:string)=>prefix+"-"+today().replaceAll("-","")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
@@ -49,6 +57,7 @@ export function BillingWorkspace(){
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
  const [query,setQuery]=useState(""),[filter,setFilter]=useState("all");
  const [showCreate,setShowCreate]=useState(false),[showPayment,setShowPayment]=useState(false);
+ const [showCustomerAdd,setShowCustomerAdd]=useState(false);
  const [selectedId,setSelectedId]=useState(""),[selectedReceipt,setSelectedReceipt]=useState<Payment|null>(null);
  const [manualWhatsAppUrl,setManualWhatsAppUrl]=useState("");
  const [documentType,setDocumentType]=useState("invoice"),[documentNumber,setDocumentNumber]=useState(()=>number("SVC"));
@@ -65,29 +74,61 @@ export function BillingWorkspace(){
  async function refresh(){
   setLoading(true);setError("");
   try{
-   const [billingRes,contactRes,orderRes]=await Promise.all([
+   const [billingRes,contactRes,orderRes,salesRes]=await Promise.all([
     fetch("/api/billing",{cache:"no-store"}),
-    fetch("/api/contacts?type=customer",{cache:"no-store"}),
-    fetch("/api/customer-orders",{cache:"no-store"})
+    fetch("/api/contacts",{cache:"no-store"}),
+    fetch("/api/customer-orders",{cache:"no-store"}),
+    fetch("/api/sales",{cache:"no-store"})
    ]);
-   const [billingBody,contactBody,orderBody]=await Promise.all([billingRes.json(),contactRes.json(),orderRes.json()]);
-   if(!billingRes.ok||!contactRes.ok||!orderRes.ok)throw new Error(billingBody.error||contactBody.error||orderBody.error||"Unable to load billing records.");
-   setDocuments(billingBody.documents||[]);setContacts(contactBody.contacts||[]);setOrders(orderBody.orders||[]);
+   const [billingBody,contactBody,orderBody,salesBody]=await Promise.all([billingRes.json(),contactRes.json(),orderRes.json(),salesRes.json()]);
+   if(!billingRes.ok||!contactRes.ok||!orderRes.ok||!salesRes.ok)
+    throw new Error(billingBody.error||contactBody.error||orderBody.error||salesBody.error||"Unable to load billing records.");
+   const serviceDocuments:Document[]=(billingBody.documents||[]).map((document:Document)=>({...document,source:"service"}));
+   const saleRows=(salesBody.sales||[]) as SaleRecord[];
+   const productDocuments:Document[]=saleRows.map((sale:SaleRecord)=>{
+    const customer=contactBody.contacts.find((contact:Contact)=>contact.id===sale.customerId);
+    const salePayments=sale.payments?.length?sale.payments:(Number(sale.amountPaid)>0?[{
+     id:"previous-"+sale.id,receiptNumber:"Not recorded",amount:sale.amountPaid,currency:sale.currency,
+     paidAt:sale.soldAt,paymentMethod:"Previously recorded",reference:sale.reference,
+     notes:"This payment predates itemised receipt history; no individual receipt was recorded.",isOpeningBalance:false
+    }]:[]);
+    return {
+     id:sale.id,source:"sale",customerId:sale.customerId||"",customerOrderId:null,
+     documentNumber:sale.invoiceNumber,documentType:"invoice",
+     status:sale.paymentStatus==="paid"?"paid":sale.paymentStatus==="partial"?"partially_paid":"issued",
+     issueDate:sale.soldAt,dueDate:sale.dueDate||null,currency:sale.currency,exchangeRateToLkr:sale.exchangeRateToLkr,
+     subtotal:sale.subtotal,discount:sale.discount,taxRate:sale.taxRate||"0",taxAmount:sale.taxAmount||"0",
+     total:sale.total,amountPaid:sale.amountPaid,convertedToInvoiceNumber:null,terms:null,notes:sale.notes,
+     customerName:customer?.name||"Walk-in customer",customerCompany:customer?.company||null,
+     customerPhone:customer?.phone||null,customerEmail:customer?.email||null,customerAddress:customer?.address||null,
+     orderNumber:null,orderTitle:null,orderType:null,
+     lines:sale.lines.map(line=>({
+      id:line.id,lineType:"gem",description:line.name+" · "+line.sku,quantity:String(line.quantity),
+      unit:line.weightCt?"parcel":line.unit||"pcs",unitPrice:line.unitPrice,lineTotal:line.lineTotal,
+      notes:[line.weightCt?("Weight: "+line.weightCt+" ct"):"",line.notes||""].filter(Boolean).join(" · ")||null
+     })),
+     payments:salePayments
+    } as Document;
+   });
+   setDocuments([...serviceDocuments,...productDocuments].sort((a,b)=>b.issueDate.localeCompare(a.issueDate)));
+   setContacts(contactBody.contacts||[]);setOrders(orderBody.orders||[]);
   }catch(e){setError(e instanceof Error?e.message:"Unable to load billing records.");}
   finally{setLoading(false);}
  }
  useEffect(()=>{void refresh();},[]);
  const selected=documents.find(document=>document.id===selectedId)||null;
  const paymentDocument=documents.find(document=>document.id===paymentDocumentId)||null;
- const serviceInvoices=documents.filter(document=>document.documentType==="invoice"&&document.status!=="void");
- const outstanding=serviceInvoices.reduce((sum,document)=>sum+Math.max(0,Number(document.total)-Number(document.amountPaid)),0);
- const overdue=serviceInvoices.filter(isOverdue).length;
+ const invoices=documents.filter(document=>document.documentType==="invoice"&&document.status!=="void");
+ const outstanding=invoices.reduce((sum,document)=>sum+Math.max(0,Number(document.total)-Number(document.amountPaid))*Number(document.exchangeRateToLkr||1),0);
+ const overdue=invoices.filter(isOverdue).length;
  const quotations=documents.filter(document=>document.documentType==="quotation"&&document.status==="sent").length;
- const issuedThisMonth=serviceInvoices.filter(document=>document.issueDate.slice(0,7)===today().slice(0,7)).reduce((sum,document)=>sum+Number(document.total),0);
+ const issuedThisMonth=invoices.filter(document=>document.issueDate.slice(0,7)===today().slice(0,7)).reduce((sum,document)=>sum+Number(document.total)*Number(document.exchangeRateToLkr||1),0);
  const shown=useMemo(()=>documents.filter(document=>{
   const matchesFilter=filter==="all"||
    filter==="quotation"&&document.documentType==="quotation"||
    filter==="invoice"&&document.documentType==="invoice"||
+   filter==="service"&&document.source==="service"&&document.documentType==="invoice"||
+   filter==="product"&&document.source==="sale"||
    filter==="outstanding"&&document.documentType==="invoice"&&Number(document.total)>Number(document.amountPaid)&&document.status!=="void"||
    filter==="paid"&&document.documentType==="invoice"&&document.status==="paid"||
    filter==="overdue"&&isOverdue(document);
@@ -106,7 +147,7 @@ export function BillingWorkspace(){
  const linkedOrders=orders.filter(order=>order.customerId===customerId);
 
  function resetForm(){
-  setDocumentType("invoice");setDocumentNumber(number("SVC"));setCustomerId("");setCustomerOrderId("");
+  setDocumentType("invoice");setDocumentNumber(number("SVC"));setCustomerId("");setCustomerOrderId("");setShowCustomerAdd(false);
   setIssueDate(today());setDueDate("");setCurrency("LKR");setFx("1");setDiscount("0");setTaxRate("0");
   setTerms("Payment is due by the date stated above.");setNotes("");setLines([freshLine()]);
  }
@@ -151,7 +192,8 @@ export function BillingWorkspace(){
  async function recordPayment(event:FormEvent<HTMLFormElement>){
   event.preventDefault();if(!paymentDocument)return;setSaving(true);setError("");setNotice("");
   try{
-   const response=await fetch("/api/billing/"+paymentDocument.id+"/payments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+   const paymentEndpoint=paymentDocument.source==="sale"?"/api/sales/"+paymentDocument.id+"/payments":"/api/billing/"+paymentDocument.id+"/payments";
+   const response=await fetch(paymentEndpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
     receiptNumber:paymentReceiptNumber,amount:Number(paymentAmount),paidAt:paymentDate,
     paymentMethod,reference:paymentReference||undefined,notes:paymentNotes||undefined
    })});
@@ -211,16 +253,16 @@ export function BillingWorkspace(){
   <div className="commerce-top"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Gemhouse overview</Link><span><ShieldCheck size={14}/> Private financial records</span></div>
   <header className="commerce-heading">
    <div className="commerce-icon"><Receipt size={23}/></div>
-   <div><span className="eyebrow">CUSTOMER ACCOUNTS & SERVICE REVENUE</span><h1>Billing & invoices</h1><p>Prepare service quotations, issue invoices, collect deposits and keep every receipt tied to its customer order.</p></div>
-   <div className="commerce-actions"><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button><button className="primary-button" onClick={()=>{resetForm();setShowCreate(true);}}><Plus size={16}/> New document</button></div>
+   <div><span className="eyebrow">PRODUCT SALES & CUSTOMER SERVICES</span><h1>Billing & invoices</h1><p>One register for gemstone and jewellery sales, service invoices, quotations, customer balances and payment receipts.</p></div>
+   <div className="commerce-actions"><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button><a href="/sales" className="secondary-button"><ShoppingCart size={15}/> Sell stock & invoice</a><button className="primary-button" onClick={()=>{resetForm();setShowCreate(true);}}><Plus size={16}/> New service document</button></div>
   </header>
   <div className="billing-summary">
-   <article><span>OUTSTANDING · ALL SERVICE INVOICES</span><strong>{fmt(outstanding)}</strong><small>Balances still to collect</small></article>
-   <article><span>ISSUED THIS MONTH</span><strong>{fmt(issuedThisMonth)}</strong><small>Invoice value, before payments</small></article>
+   <article><span>OUTSTANDING · LKR EQUIVALENT</span><strong>{fmt(outstanding)}</strong><small>Product and service balances to collect</small></article>
+   <article><span>ISSUED THIS MONTH · LKR EQUIVALENT</span><strong>{fmt(issuedThisMonth)}</strong><small>Invoice value, before payments</small></article>
    <article><span>OPEN QUOTATIONS</span><strong>{quotations}</strong><small>Awaiting customer response</small></article>
    <article><span>OVERDUE INVOICES</span><strong className={overdue?"billing-overdue-value":""}>{overdue}</strong><small>Past due date with a balance</small></article>
   </div>
-  <div className="billing-scope-note"><ShieldCheck size={16}/><span>Use this register for cutting, heat treatment, repairs and jewellery services. Gemstone stock sales and their inventory deductions remain in <strong>Sales</strong>.</span></div>
+  <div className="billing-scope-note"><ShieldCheck size={16}/><span>Product invoices are created from <strong>Sales</strong> so stock is deducted exactly once. Service invoices and quotations are created here. Both appear in this register with customer details, balances, printable invoices and receipt history.</span></div>
   {manualWhatsAppUrl&&<div className="order-created-link"><MessageCircle size={16}/><strong>Customer message ready:</strong><a className="order-action primary" href={manualWhatsAppUrl} target="_blank" rel="noreferrer">Open WhatsApp to review and send</a><span>Review the text before sending.</span></div>}
   {notice&&<div className="dossier-notice"><ShieldCheck size={15}/>{notice}</div>}
   {error&&<div className="form-error commerce-error">{error}</div>}
@@ -228,7 +270,7 @@ export function BillingWorkspace(){
    <div className="billing-toolbar">
     <div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search document, customer, order or service…"/></div>
     <select className="cashbook-filter" value={filter} onChange={e=>setFilter(e.target.value)} aria-label="Filter billing documents">
-     <option value="all">All documents</option><option value="quotation">Quotations</option><option value="invoice">Invoices</option><option value="outstanding">Outstanding</option><option value="overdue">Overdue</option><option value="paid">Paid</option>
+     <option value="all">All documents</option><option value="quotation">Quotations</option><option value="invoice">All invoices</option><option value="product">Product invoices</option><option value="service">Service invoices</option><option value="outstanding">Outstanding</option><option value="overdue">Overdue</option><option value="paid">Paid</option>
     </select><span className="record-count">{shown.length} DOCUMENTS</span>
    </div>
    {loading?<div className="table-state">Loading billing register…</div>:shown.length===0?
@@ -237,7 +279,7 @@ export function BillingWorkspace(){
      {shown.map(document=>{
       const balance=Math.max(0,Number(document.total)-Number(document.amountPaid));
       return <tr key={document.id} className="commerce-clickable-row" onClick={()=>{setSelectedId(document.id);setSelectedReceipt(null);setManualWhatsAppUrl("");}}>
-       <td><button className="commerce-document-open" type="button" onClick={event=>{event.stopPropagation();setSelectedId(document.id);setSelectedReceipt(null);}}>{document.documentNumber}</button><small>{document.documentType==="quotation"?"Quotation":"Service invoice"}</small></td>
+       <td><button className="commerce-document-open" type="button" onClick={event=>{event.stopPropagation();setSelectedId(document.id);setSelectedReceipt(null);}}>{document.documentNumber}</button><small>{document.documentType==="quotation"?"Quotation":document.source==="sale"?"Product invoice":"Service invoice"}</small></td>
        <td><strong>{document.customerName||"Customer"}</strong><small>{document.orderNumber?document.orderNumber+" · "+(document.orderTitle||"Service order"):document.customerCompany||"No order linked"}</small></td>
        <td>{document.issueDate}<small>{document.dueDate?"Due "+document.dueDate:"No due date"}</small></td>
        <td>{cap(document.documentType)}</td><td className="commerce-money">{fmt(document.total,document.currency)}</td><td>{fmt(document.amountPaid,document.currency)}</td>
@@ -255,7 +297,8 @@ export function BillingWorkspace(){
      <div className="form-grid">
       <label>Document type<select value={documentType} onChange={event=>{const value=event.target.value;setDocumentType(value);setDocumentNumber(number(value==="quotation"?"QT":"SVC"));}}><option value="invoice">Service invoice</option><option value="quotation">Quotation</option></select></label>
       <label>Document number<input required value={documentNumber} onChange={event=>setDocumentNumber(event.target.value)}/></label>
-      <label>Customer *<select required value={customerId} onChange={event=>{setCustomerId(event.target.value);setCustomerOrderId("");}}><option value="">Choose a customer</option>{contacts.map(contact=><option key={contact.id} value={contact.id}>{contact.name}{contact.company?" · "+contact.company:""}</option>)}</select></label>
+      <label>Customer *<select required value={customerId} onChange={event=>{setCustomerId(event.target.value);setCustomerOrderId("");}}><option value="">Choose a customer</option>{contacts.filter(contact=>contact.contactType==="customer").map(contact=><option key={contact.id} value={contact.id}>{contact.name}{contact.company?" · "+contact.company:""}</option>)}</select></label>
+      <div className="full-field customer-add-toggle"><button type="button" className="secondary-button" onClick={()=>setShowCustomerAdd(value=>!value)}><Plus size={14}/> Add a new customer</button></div>
       <label>Link to service order<select value={customerOrderId} onChange={event=>chooseOrder(event.target.value)}><option value="">No order linked</option>{linkedOrders.map(order=><option key={order.id} value={order.id}>{order.orderNumber} · {order.title}</option>)}</select></label>
       <label>Issue date<input type="date" required value={issueDate} onChange={event=>setIssueDate(event.target.value)}/></label>
       <label>Due date<input type="date" value={dueDate} onChange={event=>setDueDate(event.target.value)}/></label>
@@ -266,6 +309,10 @@ export function BillingWorkspace(){
       <label className="full-field">Payment terms<input value={terms} onChange={event=>setTerms(event.target.value)} placeholder="e.g. 50% deposit, balance on collection"/></label>
       <label className="full-field">Internal / document notes<textarea rows={2} value={notes} onChange={event=>setNotes(event.target.value)}/></label>
      </div>
+     {showCustomerAdd&&<CustomerQuickAdd onCancel={()=>setShowCustomerAdd(false)} onCreated={customer=>{
+      setContacts(current=>[customer,...current.filter(contact=>contact.id!==customer.id)]);
+      setCustomerId(customer.id);setCustomerOrderId("");setShowCustomerAdd(false);
+     }}/>}
      <div className="billing-lines-heading"><div><h3>Charges</h3><p>Use a line for each service, labour charge or agreed expense.</p></div><button type="button" className="secondary-button" onClick={()=>setLines(current=>[...current,freshLine()])}><Plus size={14}/> Add line</button></div>
      <div className="billing-line-list">{lines.map((line,index)=><article className="billing-line-card" key={index}>
       <div className="billing-line-card-head"><strong>Charge {index+1}</strong>{lines.length>1&&<button type="button" className="commerce-remove" onClick={()=>setLines(current=>current.filter((_,i)=>i!==index))}>Remove</button>}</div>
@@ -292,14 +339,14 @@ export function BillingWorkspace(){
 
   {selected&&<div className="modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget){setSelectedId("");setSelectedReceipt(null);}}}>
    <section className="item-modal billing-detail-modal" role="dialog" aria-modal="true">
-    <div className="modal-heading"><div><span className="eyebrow">{selectedReceipt?"PAYMENT RECEIPT":selected.documentType==="quotation"?"CUSTOMER QUOTATION":"SERVICE INVOICE"}</span><h2>{selectedReceipt?selectedReceipt.receiptNumber:selected.documentNumber}</h2><p>{selected.customerName}{selected.orderNumber?" · "+selected.orderNumber:""} · {selectedReceipt?selectedReceipt.paidAt:selected.issueDate}</p></div><button className="icon-button" onClick={()=>{setSelectedReceipt(null);setSelectedId("");}} aria-label="Close">×</button></div>
+    <div className="modal-heading"><div><span className="eyebrow">{selectedReceipt?"PAYMENT RECEIPT":selected.documentType==="quotation"?"CUSTOMER QUOTATION":selected.source==="sale"?"PRODUCT INVOICE":"SERVICE INVOICE"}</span><h2>{selectedReceipt?selectedReceipt.receiptNumber:selected.documentNumber}</h2><p>{selected.customerName}{selected.orderNumber?" · "+selected.orderNumber:""} · {selectedReceipt?selectedReceipt.paidAt:selected.issueDate}</p></div><button className="icon-button" onClick={()=>{setSelectedReceipt(null);setSelectedId("");}} aria-label="Close">×</button></div>
     <div className="billing-detail-actions">
-     {selectedReceipt?<button className="secondary-button" onClick={()=>setSelectedReceipt(null)}><ArrowLeft size={14}/> Back to invoice</button>:<>
+     {selectedReceipt?<><button className="secondary-button" onClick={()=>setSelectedReceipt(null)}><ArrowLeft size={14}/> Back to invoice</button><button className="secondary-button" onClick={()=>window.print()}><Printer size={15}/> Print / Save PDF</button></>:<>
       <button className="secondary-button" onClick={()=>{setSelectedReceipt(null);window.print();}}><Printer size={15}/> Print / Save PDF</button>
       <button className="secondary-button" onClick={()=>void shareWhatsApp(selected)}><MessageCircle size={15}/> Prepare WhatsApp</button>
       {selected.documentType==="quotation"&&selected.status==="sent"&&<><button className="secondary-button" disabled={saving} onClick={()=>void changeStatus(selected,"rejected")}>Reject</button><button className="primary-button" disabled={saving} onClick={()=>void convertQuote(selected)}>Convert to invoice</button></>}
       {selected.documentType==="invoice"&&selected.status!=="paid"&&selected.status!=="void"&&<button className="primary-button" onClick={()=>openPayment(selected)}>Record payment</button>}
-      {Number(selected.amountPaid)===0&&selected.status!=="void"&&<button className="secondary-button" disabled={saving} onClick={()=>void changeStatus(selected,"void")}>Void</button>}
+      {selected.source==="service"&&Number(selected.amountPaid)===0&&selected.status!=="void"&&<button className="secondary-button" disabled={saving} onClick={()=>void changeStatus(selected,"void")}>Void</button>}
      </>}
     </div>
     <div className="billing-print-sheet">
@@ -314,15 +361,17 @@ export function BillingWorkspace(){
       {selectedReceipt.notes&&<p className="billing-paper-notes">{selectedReceipt.notes}</p>}
       <footer>Thank you. Please retain this receipt for your records.</footer>
      </div>:<div className="billing-document-paper">
-      <div className="billing-paper-brand"><span className="billing-paper-mark">G</span><div><strong>GEMHOUSE</strong><small>GEM & JEWELLERY SERVICES</small></div><span className="billing-paper-kind">{selected.documentType==="quotation"?"QUOTATION":"SERVICE INVOICE"}</span></div>
+      <div className="billing-paper-brand"><span className="billing-paper-mark">G</span><div><strong>GEMHOUSE</strong><small>GEM & JEWELLERY</small></div><span className="billing-paper-kind">{selected.documentType==="quotation"?"QUOTATION":selected.source==="sale"?"PRODUCT INVOICE":"SERVICE INVOICE"}</span></div>
       <div className="billing-paper-meta"><div><span>DOCUMENT NUMBER</span><strong>{selected.documentNumber}</strong><span>ISSUE DATE</span><strong>{selected.issueDate}</strong><span>DUE DATE</span><strong>{selected.dueDate||"On agreement"}</strong></div><div><span>BILL TO</span><strong>{selected.customerName}</strong>{selected.customerCompany&&<strong>{selected.customerCompany}</strong>}{selected.customerAddress&&<span>{selected.customerAddress}</span>}{selected.customerEmail&&<span>{selected.customerEmail}</span>}{selected.customerPhone&&<span>{selected.customerPhone}</span>}</div></div>
       {selected.orderNumber&&<div className="billing-paper-order"><span>SERVICE ORDER</span><strong>{selected.orderNumber} · {selected.orderTitle}</strong></div>}
+      {selected.source==="sale"&&<div className="billing-paper-order"><span>SALE INVOICE</span><strong>Goods supplied and stock recorded against this invoice</strong></div>}
       <table className="billing-paper-table"><thead><tr><th>DESCRIPTION</th><th>QTY</th><th>UNIT</th><th>UNIT PRICE</th><th>AMOUNT</th></tr></thead><tbody>
        {selected.lines.map(line=><tr key={line.id}><td><strong>{line.description}</strong>{line.notes&&<small>{line.notes}</small>}</td><td>{Number(line.quantity).toLocaleString("en-LK",{maximumFractionDigits:3})}</td><td>{line.unit}</td><td>{fmt(line.unitPrice,selected.currency)}</td><td>{fmt(line.lineTotal,selected.currency)}</td></tr>)}
       </tbody></table>
       <div className="billing-paper-totals"><div><span>Subtotal</span><strong>{fmt(selected.subtotal,selected.currency)}</strong></div><div><span>Discount</span><strong>− {fmt(selected.discount,selected.currency)}</strong></div><div><span>Tax ({Number(selected.taxRate)}%)</span><strong>{fmt(selected.taxAmount,selected.currency)}</strong></div><div className="billing-paper-total"><span>TOTAL</span><strong>{fmt(selected.total,selected.currency)}</strong></div>
        {selected.documentType==="invoice"&&<><div><span>Amount received</span><strong>{fmt(selected.amountPaid,selected.currency)}</strong></div><div className="billing-paper-balance"><span>BALANCE DUE</span><strong>{fmt(Math.max(0,Number(selected.total)-Number(selected.amountPaid)),selected.currency)}</strong></div></>}
       </div>
+      {selected.source==="sale"&&<div className="billing-paper-terms"><strong>PAYMENT STATUS</strong><p>{selected.status==="paid"?"Paid in full":fmt(Math.max(0,Number(selected.total)-Number(selected.amountPaid)),selected.currency)+" remains outstanding"}.</p></div>}
       {selected.terms&&<div className="billing-paper-terms"><strong>TERMS</strong><p>{selected.terms}</p></div>}
       {selected.notes&&<div className="billing-paper-terms"><strong>NOTES</strong><p>{selected.notes}</p></div>}
       {selected.documentType==="quotation"&&<p className="billing-quotation-note">This quotation is subject to acceptance and confirmation of the final work scope.</p>}
@@ -331,7 +380,7 @@ export function BillingWorkspace(){
     </div>
     {!selectedReceipt&&<div className="billing-payment-history">
      <div className="panel-heading"><div><h3>Payment history</h3><p>Each payment has its own receipt number.</p></div>{selected.documentType==="invoice"&&Number(selected.total)>Number(selected.amountPaid)&&<button className="secondary-button" onClick={()=>openPayment(selected)}><Plus size={14}/> Add payment</button>}</div>
-     {selected.payments.length===0?<p className="billing-no-payments">No payments recorded on this document.</p>:<div className="billing-payments-table"><table className="commerce-table"><thead><tr><th>RECEIPT</th><th>DATE</th><th>METHOD</th><th>AMOUNT</th><th>RECORD</th></tr></thead><tbody>{selected.payments.map(payment=><tr key={payment.id}><td><strong>{payment.receiptNumber}</strong></td><td>{payment.paidAt}</td><td>{cap(payment.paymentMethod)}</td><td>{fmt(payment.amount,payment.currency)}</td><td><><button className="commerce-payment-action" onClick={()=>setSelectedReceipt(payment)}>View / print receipt</button>{payment.isOpeningBalance&&<span className="billing-opening-pill">Opening deposit</span>}</></td></tr>)}</tbody></table></div>}
+     {selected.payments.length===0?<p className="billing-no-payments">No payments recorded on this document.</p>:<div className="billing-payments-table"><table className="commerce-table"><thead><tr><th>RECEIPT</th><th>DATE</th><th>METHOD</th><th>AMOUNT</th><th>RECORD</th></tr></thead><tbody>{selected.payments.map(payment=><tr key={payment.id}><td><strong>{payment.receiptNumber}</strong></td><td>{payment.paidAt}</td><td>{cap(payment.paymentMethod)}</td><td>{fmt(payment.amount,payment.currency)}</td><td>{payment.notes?.includes("no individual receipt was recorded")?<span className="billing-opening-pill">Legacy payment · no receipt</span>:<><button className="commerce-payment-action" onClick={()=>setSelectedReceipt(payment)}>View / print receipt</button>{payment.isOpeningBalance&&<span className="billing-opening-pill">Opening deposit</span>}</>}</td></tr>)}</tbody></table></div>}
     </div>}
    </section>
   </div>}

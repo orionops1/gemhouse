@@ -177,7 +177,11 @@ export function CustomerOrdersWorkspace(){
     <form className="item-form" onSubmit={createOrder}><div className="form-grid">
      <label>Order number *<input required value={form.orderNumber} onChange={e=>setForm({...form,orderNumber:e.target.value})}/></label>
      <label>Customer *<select required value={form.contactId} onChange={e=>setForm({...form,contactId:e.target.value})}><option value="">Select customer contact</option>{contacts.map(c=><option key={c.id} value={c.id}>{c.name}{c.phone?" · "+c.phone:""}</option>)}</select></label>
-      <div className="full-field customer-add-toggle"><button type="button" className="secondary-button" onClick={()=>setShowCustomerAdd(value=>!value)}><Plus size={14}/> Add a new customer</button></div>
+      <div className="full-field customer-add-toggle"><button type="button" className="secondary-button" onClick={()=>setShowCustomerAdd(value=>!value)}><Plus size={14}/> {showCustomerAdd?"Close new customer form":"Add a new customer"}</button></div>
+     {showCustomerAdd&&<div className="full-field"><CustomerQuickAdd onCancel={()=>setShowCustomerAdd(false)} onCreated={customer=>{
+      setContacts(current=>[customer,...current.filter(contact=>contact.id!==customer.id)]);
+      setForm(current=>({...current,contactId:customer.id}));setShowCustomerAdd(false);
+     }}/></div>}
      <label>Service type<select value={form.orderType} onChange={e=>setForm({...form,orderType:e.target.value})}>{types.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
      <label>Order / item description *<input required value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="e.g. Blue sapphire cutting"/></label>
      <label className="full-field">Link to inventory item (optional)<select value={form.itemId} onChange={e=>setForm({...form,itemId:e.target.value})}><option value="">No linked inventory record</option>{items.map(i=><option key={i.id} value={i.id}>{i.name} · {i.sku}{i.weightCt?" · "+i.weightCt+" ct":""}</option>)}</select></label>
@@ -190,10 +194,7 @@ export function CustomerOrdersWorkspace(){
      <label>Advance payment method<select value={form.paymentMethod} onChange={e=>setForm({...form,paymentMethod:e.target.value})}><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label>
      <label className="full-field">Private notes<textarea rows={2} value={form.internalNotes} onChange={e=>setForm({...form,internalNotes:e.target.value})}/></label>
      <label className="order-consent"><input type="checkbox" checked={form.whatsappConsent} onChange={e=>setForm({...form,whatsappConsent:e.target.checked})}/><span><strong>Customer WhatsApp consent received:</strong> tick only after the customer has agreed to receive order-related WhatsApp status updates.</span></label>
-    </div>{showCustomerAdd&&<CustomerQuickAdd onCancel={()=>setShowCustomerAdd(false)} onCreated={customer=>{
-      setContacts(current=>[customer,...current.filter(contact=>contact.id!==customer.id)]);
-      setForm(current=>({...current,contactId:customer.id}));setShowCustomerAdd(false);
-     }}/>}<div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setShowCreate(false)}>Cancel</button><button className="primary-button" disabled={saving}>{saving?"Creating…":"Create order & tracking link"}</button></div></form>
+    </div><div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setShowCreate(false)}>Cancel</button><button className="primary-button" disabled={saving}>{saving?"Creating…":"Create order & tracking link"}</button></div></form>
    </section>
   </div>}
  </main>;

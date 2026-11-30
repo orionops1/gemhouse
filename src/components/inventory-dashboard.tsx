@@ -1,12 +1,13 @@
 "use client";
 import {FormEvent,useEffect,useMemo,useState} from "react";
-import {Activity,ArrowDownLeft,ArrowRight,ArrowUpRight,Boxes,ChevronDown,ClipboardList,FileText,Gem,LayoutDashboard,LogOut,MapPin,Menu,Package,Plus,Search,Settings,ShieldCheck,SlidersHorizontal,Sparkles,Users,Wallet,X} from "lucide-react";
+import {Activity,ArrowRight,Boxes,Gem,Package,Plus,Search,ShieldCheck,SlidersHorizontal,Sparkles,Users,Wallet,X} from "lucide-react";
 import {authClient} from "@/lib/auth-client";
 
 type Item={id:string;sku:string;name:string;itemType:string;gemstoneSpecies:string|null;variety:string|null;colour:string|null;weightCt:string|null;quantity:number;unit:string;ownershipType:string;ownerName:string|null;location:string|null;purchaseCostLkr:string|null;askingPriceLkr:string|null;status:string;createdAt:string};
 type Setup={ready:boolean;databaseConfigured:boolean;authConfigured:boolean;ownerCreated:boolean};
 type BusinessSnapshot={salesValueLkr:number;serviceInvoiceValueLkr:number;receivablesLkr:number;netCashLkr:number};
 const typeOptions=[["all","All stock"],["gemstone","Individual gemstones"],["gem_parcel","Gem parcels"],["jewellery","Finished jewellery"],["precious_metal","Precious metals"],["tool","Tools"],["workshop_material","Workshop materials"]];
+const statusOptions=[["active","Active stock"],["all","All statuses"],["in_stock","In stock"],["reserved","Reserved"],["in_processing","In processing"],["sold","Sold"],["out_of_stock","Out of stock"],["archived","Archived"]];
 const typeNames:Record<string,string>={gemstone:"Gemstone",gem_parcel:"Gem parcel",jewellery:"Jewellery",precious_metal:"Precious metal",tool:"Tool",workshop_material:"Workshop material"};
 const money=new Intl.NumberFormat("en-LK",{style:"currency",currency:"LKR",maximumFractionDigits:0});
 const blankForm={sku:"",name:"",itemType:"gemstone",gemstoneSpecies:"",variety:"",colour:"",treatment:"",cutShape:"",weightCt:"",quantity:"1",unit:"pcs",ownershipType:"business",ownerName:"",location:"",purchaseCostLkr:"",askingPriceLkr:"",notes:""};
@@ -15,15 +16,15 @@ export function InventoryDashboard(){
   const [setup,setSetup]=useState<Setup|null>(null);const [items,setItems]=useState<Item[]>([]);
   const [snapshot,setSnapshot]=useState<BusinessSnapshot|null>(null);
   const [loading,setLoading]=useState(false);const [loadError,setLoadError]=useState("");
-  const [section,setSection]=useState("Overview");const [filter,setFilter]=useState("all");const [query,setQuery]=useState("");
-  const [showAdd,setShowAdd]=useState(false);const [mobileNav,setMobileNav]=useState(false);
+  const [filter,setFilter]=useState("all");const [statusFilter,setStatusFilter]=useState("active");const [query,setQuery]=useState("");
+  const [showAdd,setShowAdd]=useState(false);
   const [form,setForm]=useState(blankForm);const [saving,setSaving]=useState(false);const [formError,setFormError]=useState("");
   useEffect(()=>{fetch("/api/setup/status").then(r=>r.json()).then(setSetup).catch(()=>setSetup({ready:false,databaseConfigured:false,authConfigured:false,ownerCreated:false}));},[]);
   async function refresh(){
     if(!session?.user)return;setLoading(true);setLoadError("");
     try{
       const [response,reportsResponse]=await Promise.all([
-        fetch("/api/inventory?limit=1000",{cache:"no-store"}),
+        fetch("/api/inventory?limit=1000&includeArchived=true",{cache:"no-store"}),
         fetch("/api/reports/overview",{cache:"no-store"})
       ]);
       const [data,reports]=await Promise.all([response.json(),reportsResponse.json()]);
@@ -40,7 +41,10 @@ export function InventoryDashboard(){
     finally{setLoading(false);}
   }
   useEffect(()=>{void refresh();},[session?.user?.id]);
-  const shown=useMemo(()=>{const q=query.trim().toLowerCase();return items.filter(item=>(filter==="all"||item.itemType===filter)&&(!q||[item.sku,item.name,item.gemstoneSpecies,item.variety,item.ownerName].some(value=>value?.toLowerCase().includes(q))));},[items,filter,query]);
+  const shown=useMemo(()=>{const q=query.trim().toLowerCase();return items.filter(item=>{
+    const matchesStatus=statusFilter==="all"||(statusFilter==="active"?["in_stock","reserved","in_processing"].includes(item.status):item.status===statusFilter);
+    return matchesStatus&&(filter==="all"||item.itemType===filter)&&(!q||[item.sku,item.name,item.gemstoneSpecies,item.variety,item.ownerName].some(value=>value?.toLowerCase().includes(q)));
+  });},[items,filter,statusFilter,query]);
   const activeItems=items.filter(item=>["in_stock","reserved","in_processing"].includes(item.status));
   const pieces=activeItems.reduce((sum,item)=>sum+item.quantity,0);
   const purchaseValue=activeItems.filter(item=>item.ownershipType==="business")
@@ -65,22 +69,10 @@ export function InventoryDashboard(){
     <a className="primary-button" href="/sign-in">{setup.ownerCreated?"Sign in to Gemhouse":"Configure your workspace"}<ArrowRight size={17}/></a>
     <div className="welcome-meta"><span>Private workspace</span><span>·</span><span>Designed for the gem trade</span></div>
   </div></main>;
-  const groups=[{title:"WORKSPACE",links:[["Overview",LayoutDashboard],["Inventory",Boxes]]},{title:"GEMOLOGY",links:[["Gemology notebook",Sparkles]]},{title:"BUSINESS",links:[["Contacts",Users],["Orders & services",ClipboardList],["Billing",FileText],["Purchases",ArrowDownLeft],["Sales",ArrowUpRight],["Cashbook",Wallet]]},{title:"STOCK CONTROL",links:[["Locations",MapPin],["Stock movements",Activity]]},{title:"INSIGHTS",links:[["Reports",ClipboardList],["Activity log",ClipboardList]]}];
-  return <div className="app-frame">
-    <aside className={"sidebar "+(mobileNav?"sidebar-open":"")}>
-      <div className="sidebar-brand"><span className="brand-mark"><Gem size={21}/></span><span><strong>GEMHOUSE</strong><small>INVENTORY MANAGEMENT</small></span><button className="icon-button mobile-close" onClick={()=>setMobileNav(false)} aria-label="Close navigation"><X size={18}/></button></div>
-      <div className="workspace-switcher"><span className="workspace-avatar">G</span><span><strong>My workspace</strong><small>Sri Lanka</small></span><ChevronDown size={15}/></div>
-      <nav className="sidebar-nav">{groups.map(group=><div className="nav-group" key={group.title}><span className="nav-heading">{group.title}</span>{group.links.map(([label,Icon])=>{const NavIcon=Icon as typeof LayoutDashboard;return <button key={label as string} className={"nav-link "+(section===label?"active":"")} onClick={()=>{if(label==="Contacts")window.location.assign("/contacts");else if(label==="Orders & services")window.location.assign("/orders");else if(label==="Billing")window.location.assign("/billing");else if(label==="Locations")window.location.assign("/locations");else if(label==="Purchases")window.location.assign("/purchases");else if(label==="Sales")window.location.assign("/sales");else if(label==="Stock movements")window.location.assign("/stock-movements");else if(label==="Cashbook")window.location.assign("/cashbook");else if(label==="Gemology notebook")window.location.assign("/gemology");else if(label==="Reports")window.location.assign("/reports");else if(label==="Activity log")window.location.assign("/activity");else setSection(label as string);setMobileNav(false);}}><NavIcon size={17}/><span>{label as string}</span></button>;})}</div>)}</nav>
-      <div className="sidebar-bottom"><button className="nav-link" onClick={()=>window.location.assign("/settings")}><Settings size={17}/><span>Business settings</span></button>
-        <a href="/settings" className="sidebar-help"><Settings size={17}/><span>Business profile</span><ArrowRight size={14}/></a>
-        <div className="sidebar-user"><span className="user-avatar">{session.user.name?.slice(0,1).toUpperCase()||"U"}</span><span className="user-details"><strong>{session.user.name||"Workspace owner"}</strong><small>{session.user.email}</small></span><button className="icon-button signout-button" aria-label="Sign out" onClick={()=>authClient.signOut().then(()=>window.location.assign("/sign-in"))}><LogOut size={16}/></button></div>
-      </div>
-    </aside>
-    {mobileNav&&<button className="mobile-scrim" aria-label="Close navigation" onClick={()=>setMobileNav(false)}/>}
-    <main className="main-panel">
-      <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" onClick={()=>setMobileNav(true)} aria-label="Open navigation"><Menu size={20}/></button><div className="breadcrumbs"><span>Workspace</span><b>/</b><strong>{section}</strong></div></div><div className="topbar-actions"><span className="system-status"><span/> Live workspace</span><a href="/settings" className="topbar-help"><Settings size={16}/> Business settings</a><span className="topbar-avatar">{session.user.name?.slice(0,1).toUpperCase()||"U"}</span></div></header>
+  return (
+      <>
       <div className="page-content">
-        <div className="page-heading"><div><span className="eyebrow">{section==="Overview"?"YOUR BUSINESS AT A GLANCE":"STOCK CONTROL"}</span><h1>{section==="Overview"?"Good day.":section}</h1><p>{section==="Overview"?"A clear view of your gemstone and jewellery inventory.":"Keep every item recorded, traceable, and accounted for."}</p></div><div className="heading-actions"><button className="secondary-button" onClick={()=>void refresh()}><Activity size={16}/> Refresh</button><button className="primary-button" onClick={()=>setShowAdd(true)}><Plus size={17}/> Add inventory</button></div></div>
+        <div className="page-heading"><div><span className="eyebrow">YOUR BUSINESS AT A GLANCE</span><h1>Good day.</h1><p>A clear view of your gemstone and jewellery inventory.</p></div><div className="heading-actions"><button className="secondary-button" onClick={()=>void refresh()}><Activity size={16}/> Refresh</button><button className="primary-button" onClick={()=>{setFormError("");setShowAdd(true);}}><Plus size={17}/> Add inventory</button></div></div>
         <div className="notice-bar"><span className="notice-icon"><ShieldCheck size={17}/></span><span>Your inventory is private to your account. Only verified stock records appear in these totals.</span><span className="notice-tag">SECURE WORKSPACE</span></div>
         <section className="metric-grid">
           <article className="metric-card"><div className="metric-top"><span>Total stock items</span><span className="metric-icon"><Package size={18}/></span></div><div className="metric-value">{activeItems.length.toLocaleString("en-LK")}</div><div className="metric-foot">Available, reserved and in-processing records</div></article>
@@ -88,7 +80,7 @@ export function InventoryDashboard(){
           <article className="metric-card"><div className="metric-top"><span>Recorded purchase value</span><span className="metric-icon"><Wallet size={18}/></span></div><div className="metric-value metric-currency">{money.format(purchaseValue)}</div><div className="metric-foot">Based on recorded acquisition cost</div></article>
           <article className="metric-card"><div className="metric-top"><span>Third-party stock</span><span className="metric-icon"><Users size={18}/></span></div><div className="metric-value">{thirdParty.toLocaleString("en-LK")}</div><div className="metric-foot">Customer-owned and consignment records</div></article>
         </section>
-        {section==="Overview"&&<section className="business-snapshot">
+        <section className="business-snapshot">
           <div className="business-snapshot-heading"><div><span className="eyebrow">FINANCIAL POSITION</span><h2>Business snapshot</h2><p>Product sales, service billing, customer balances and cashbook position.</p></div><a href="/reports" className="report-text-link">Full reports <ArrowRight size={13}/></a></div>
           <div className="business-snapshot-grid">
            <a href="/sales"><span>PRODUCT SALES</span><strong>{snapshot?money.format(snapshot.salesValueLkr):"—"}</strong><small>Stock invoices issued</small></a>
@@ -96,16 +88,16 @@ export function InventoryDashboard(){
            <a href="/billing"><span>CUSTOMER RECEIVABLES</span><strong>{snapshot?money.format(snapshot.receivablesLkr):"—"}</strong><small>Outstanding product and service invoices</small></a>
            <a href="/cashbook"><span>NET CASH FLOW</span><strong className={snapshot&&snapshot.netCashLkr<0?"negative-value":"positive-value"}>{snapshot?money.format(snapshot.netCashLkr):"—"}</strong><small>Cashbook income less expenses</small></a>
           </div>
-        </section>}
+        </section>
         <section className="inventory-panel">
-          <div className="panel-heading"><div><h2>{section==="Overview"?"Inventory overview":"Stock records"}</h2><p>Your latest recorded items</p></div><span className="record-count">{items.length.toLocaleString("en-LK")} RECORDS</span></div>
-          <div className="table-toolbar"><div className="search-box"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search by name, SKU, owner…"/></div><div className="filter-control"><SlidersHorizontal size={16}/><select value={filter} onChange={e=>setFilter(e.target.value)} aria-label="Filter by stock type">{typeOptions.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></div></div>
-          {loadError?<div className="table-state table-error"><ShieldCheck size={21}/><strong>Could not load inventory</strong><p>{loadError==="unauthorized"?"Your session has expired. Sign in again.":"Check the database connection and try refreshing."}</p></div>:loading?<div className="table-state"><span className="loader"/>Loading your inventory…</div>:shown.length===0?<div className="empty-state"><span className="empty-icon"><Gem size={28}/></span><h3>{items.length===0?"Your inventory starts here.":"No matching stock records."}</h3><p>{items.length===0?"Add your first gemstone, parcel, jewellery item, or material to begin building your stock register.":"Try another search or choose a different stock category."}</p>{items.length===0&&<button className="primary-button" onClick={()=>setShowAdd(true)}><Plus size={17}/> Add your first item</button>}</div>:
-            <div className="table-scroll"><table className="inventory-table"><thead><tr><th>ITEM</th><th>SKU</th><th>CATEGORY</th><th>WEIGHT</th><th>OWNERSHIP</th><th>LOCATION</th><th>QUANTITY</th><th>STATUS</th></tr></thead><tbody>{shown.map(item=><tr key={item.id}>
+          <div className="panel-heading"><div><h2>Inventory overview</h2><p>Your latest recorded items</p></div><span className="record-count">{shown.length.toLocaleString("en-LK")} OF {items.length.toLocaleString("en-LK")} RECORDS</span></div>
+          <div className="table-toolbar"><div className="search-box"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search by name, SKU, owner…"/></div><div className="filter-control"><SlidersHorizontal size={16}/><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)} aria-label="Filter by stock status">{statusOptions.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select><select value={filter} onChange={e=>setFilter(e.target.value)} aria-label="Filter by stock type">{typeOptions.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></div></div>
+          {loadError?<div className="table-state table-error"><ShieldCheck size={21}/><strong>Could not load inventory</strong><p>{loadError==="unauthorized"?"Your session has expired. Sign in again.":"Check the database connection and try refreshing."}</p></div>:loading?<div className="table-state"><span className="loader"/>Loading your inventory…</div>:shown.length===0?<div className="empty-state"><span className="empty-icon"><Gem size={28}/></span><h3>{items.length===0?"Your inventory starts here.":"No matching stock records."}</h3><p>{items.length===0?"Add your first gemstone, parcel, jewellery item, or material to begin building your stock register.":"Try another search or choose a different stock category or status."}</p>{items.length===0&&<button className="primary-button" onClick={()=>{setFormError("");setShowAdd(true);}}><Plus size={17}/> Add your first item</button>}</div>:
+            <div className="table-scroll"><table className="inventory-table"><thead><tr><th>ITEM</th><th>SKU</th><th>CATEGORY</th><th>WEIGHT</th><th>OWNERSHIP</th><th>LOCATION</th><th>QUANTITY</th><th>ASKING PRICE</th><th>STATUS</th></tr></thead><tbody>{shown.map(item=><tr key={item.id}>
               <td><a href={`/inventory/${item.id}`} className="item-dossier-link"><div className="item-name"><span className="item-thumb"><Gem size={16}/></span><span><strong>{item.name}</strong><small>{[item.gemstoneSpecies,item.variety,item.colour].filter(Boolean).join(" · ")||"Open gem dossier"}</small></span></div></a></td>
               <td className="sku-cell">{item.sku}</td><td>{typeNames[item.itemType]||item.itemType}</td><td>{item.weightCt?Number(item.weightCt).toLocaleString("en-LK",{maximumFractionDigits:3})+" ct":"—"}</td>
               <td><span className={"ownership-pill "+item.ownershipType}>{item.ownershipType==="business"?"Business owned":item.ownershipType==="customer"?"Customer owned":"Consignment"}</span></td>
-              <td>{item.location||"—"}</td><td>{item.quantity} {item.unit}</td><td><span className="status-pill">{item.status.replaceAll("_"," ")}</span></td>
+              <td>{item.location||"—"}</td><td>{item.quantity} {item.unit}</td><td>{item.askingPriceLkr?money.format(Number(item.askingPriceLkr)):"—"}</td><td><span className="status-pill">{item.status.replaceAll("_"," ")}</span></td>
             </tr>)}</tbody></table></div>}
         </section>
         <div className="bottom-grid">
@@ -114,7 +106,6 @@ export function InventoryDashboard(){
         </div>
         <footer className="page-footer"><span>GEMHOUSE <b>·</b> INVENTORY MANAGEMENT</span><span>All values shown in Sri Lankan rupees (LKR)</span></footer>
       </div>
-    </main>
     {showAdd&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowAdd(false);}}><section className="item-modal" role="dialog" aria-modal="true" aria-labelledby="add-title">
       <div className="modal-heading"><div><span className="eyebrow">STOCK REGISTER</span><h2 id="add-title">Add inventory item</h2><p>Record the item and its ownership details.</p></div><button className="icon-button" onClick={()=>setShowAdd(false)} aria-label="Close dialog"><X size={20}/></button></div>
       <form className="item-form" onSubmit={createItem}><div className="form-grid">
@@ -136,5 +127,6 @@ export function InventoryDashboard(){
         <label className="full-field">Notes<textarea value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})} rows={3} placeholder="Identification details, dimensions, observations…"/></label>
       </div>{formError&&<div className="form-error" role="alert">{formError}</div>}<div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setShowAdd(false)}>Cancel</button><button type="submit" className="primary-button" disabled={saving}>{saving?"Saving…":"Save inventory item"}<ArrowRight size={16}/></button></div></form>
     </section></div>}
-  </div>;
+  </>
+  );
 }

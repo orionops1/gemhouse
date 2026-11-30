@@ -16,8 +16,8 @@ export async function GET(request:Request) {
     const db=getDb();
     const [items,purchaseRows,saleRows,entries,jobs,valuations,serviceInvoices]=await Promise.all([
       db.select().from(inventoryItems).where(eq(inventoryItems.userId,owner.id)),
-      db.select().from(purchases).where(eq(purchases.userId,owner.id)).orderBy(desc(purchases.purchasedAt)),
-      db.select().from(sales).where(eq(sales.userId,owner.id)).orderBy(desc(sales.soldAt)),
+      db.select().from(purchases).where(and(eq(purchases.userId,owner.id),ne(purchases.status,"void"))).orderBy(desc(purchases.purchasedAt)),
+      db.select().from(sales).where(and(eq(sales.userId,owner.id),ne(sales.status,"void"))).orderBy(desc(sales.soldAt)),
       db.select().from(cashEntries).where(eq(cashEntries.userId,owner.id)).orderBy(desc(cashEntries.entryDate),desc(cashEntries.createdAt)),
       db.select().from(processingJobs).where(eq(processingJobs.userId,owner.id)).orderBy(desc(processingJobs.createdAt)),
       db.select().from(itemValuations).where(eq(itemValuations.userId,owner.id)).orderBy(desc(itemValuations.valuationDate)),

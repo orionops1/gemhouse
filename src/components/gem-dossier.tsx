@@ -119,6 +119,17 @@ export function GemDossier({id}:{id:string}) {
     } catch(e) {setError(e instanceof Error?e.message:"Unable to update this gem.");}
     finally {setSaving(false);}
   }
+  async function archiveItem() {
+    if(!window.confirm("Archive this inventory record? It will be removed from active stock totals while preserving its history.")) return;
+    setSaving(true);setError("");setNotice("");
+    try {
+      const response=await fetch(`/api/inventory/${id}`,{method:"DELETE"});
+      const result=await response.json();
+      if(!response.ok) throw new Error(result.error==="item_in_processing"?"Complete or cancel the active processing job before archiving this item.":result.error||"Unable to archive this item.");
+      setNotice("Item archived.");await refresh();
+    } catch(e) {setError(e instanceof Error?e.message:"Unable to archive this item.");}
+    finally {setSaving(false);}
+  }
 
   if(loading) return <div className="dossier-loading"><span className="loader"/> Loading gem dossier…</div>;
   if(error&&!data) return <main className="dossier-wrap"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Back to Gemhouse</Link><div className="dossier-error"><ShieldCheck size={22}/><h2>Unable to open this record</h2><p>{error}</p><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Try again</button></div></main>;
@@ -134,7 +145,7 @@ export function GemDossier({id}:{id:string}) {
     <header className="dossier-header">
       <div className="dossier-stone-mark"><Gem size={27}/></div>
       <div className="dossier-title"><span className="eyebrow">GEM SPECIMEN DOSSIER · {item.sku}</span><h1>{item.name}</h1><p>{[item.gemstoneSpecies,item.variety,item.colour].filter(Boolean).join(" · ")||"Gemstone record"} <span>·</span> {label(item.form||item.itemType)}</p></div>
-      <div className="dossier-actions"><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button><button className="primary-button" onClick={()=>setShowEdit(true)}><Pencil size={15}/> Edit details</button></div>
+      <div className="dossier-actions"><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button>{item.status!=="archived"&&item.status!=="in_processing"&&<button className="secondary-button" disabled={saving} onClick={()=>void archiveItem()}>Archive</button>}<button className="primary-button" onClick={()=>setShowEdit(true)}><Pencil size={15}/> Edit details</button></div>
     </header>
     <div className="dossier-summary">
       <div><span>Weight</span><strong>{item.weightCt?Number(item.weightCt).toFixed(3)+" ct":"—"}</strong></div>

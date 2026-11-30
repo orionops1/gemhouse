@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { getTransactionalDb } from "@/lib/db/transaction";
 import { auditEvents, cashEntries, contacts, inventoryItems, saleLines, salePayments, sales, stockMovements } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
+import { isAutoNumber, nextDocumentNumber } from "@/lib/api/sequences";
 
 export const dynamic="force-dynamic";
 
@@ -17,7 +18,7 @@ const lineSchema=z.object({
   notes:optionalText(1000)
 }).strict();
 const schema=z.object({
-  invoiceNumber:z.string().trim().min(2).max(50),
+  invoiceNumber:z.string().trim().max(50).optional(),
   customerId:z.string().uuid(),
   soldAt:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   dueDate:optionalDate,
@@ -74,8 +75,9 @@ export async function POST(request:Request) {
       const [customer]=await tx.select({id:contacts.id}).from(contacts)
         .where(and(eq(contacts.id,v.customerId),eq(contacts.userId,owner.id))).limit(1);
       if(!customer)throw new Error("sale_customer_not_found");
+      const invoiceNumber=isAutoNumber(v.invoiceNumber)?await nextDocumentNumber(tx,owner.id,"INV"):v.invoiceNumber!.trim();
       const [sale]=await tx.insert(sales).values({
-        userId:owner.id,customerId:v.customerId,invoiceNumber:v.invoiceNumber,soldAt:v.soldAt,dueDate:v.dueDate??null,
+        userId:owner.id,customerId:v.customerId,invoiceNumber,soldAt:v.soldAt,dueDate:v.dueDate??null,
         currency:v.currency,exchangeRateToLkr:String(v.exchangeRateToLkr),subtotal:String(subtotal),
         discount:String(v.discount),taxRate:String(v.taxRate),taxAmount:String(taxAmount),
         total:String(total),amountPaid:String(v.amountPaid),status:"completed",
@@ -107,7 +109,7 @@ export async function POST(request:Request) {
           }).where(and(eq(inventoryItems.id,item.id),eq(inventoryItems.userId,owner.id)));
           await tx.insert(stockMovements).values({
             userId:owner.id,itemId:item.id,movementType:"sale",quantityChange:isFull?-item.quantity:0,
-            weightChangeCt:String(isFull?-availableWeight:-line.weightCt),fromLocation:item.location,toLocation:null,reference:v.invoiceNumber,
+            weightChangeCt:String(isFull?-availableWeight:-line.weightCt),fromLocation:item.location,toLocation:null,reference:invoiceNumber,
             notes:isFull?"Gem parcel sold in full":`Partial parcel sale: ${line.weightCt.toFixed(3)} ct`
           });
           const allocatedCostInSaleCurrency=allocatedCost/v.exchangeRateToLkr;
@@ -129,7 +131,7 @@ export async function POST(request:Request) {
           }).where(and(eq(inventoryItems.id,item.id),eq(inventoryItems.userId,owner.id)));
           await tx.insert(stockMovements).values({
             userId:owner.id,itemId:item.id,movementType:"sale",quantityChange:-line.quantity,
-            fromLocation:item.location,toLocation:null,reference:v.invoiceNumber,notes:"Sale recorded"
+            fromLocation:item.location,toLocation:null,reference:invoiceNumber,notes:"Sale recorded"
           });
           const lineTotal=line.unitPrice*line.quantity;
           await tx.insert(saleLines).values({
@@ -141,22 +143,23 @@ export async function POST(request:Request) {
         }
       }
       if(v.amountPaid>0){
+        const receiptNumber=await nextDocumentNumber(tx,owner.id,"RCT");
         await tx.insert(salePayments).values({
           userId:owner.id,saleId:sale.id,
-          receiptNumber:"RCT-"+v.soldAt.replaceAll("-","")+"-"+sale.id.slice(0,8).toUpperCase(),
+          receiptNumber,
           amount:String(v.amountPaid),currency:v.currency,paidAt:v.soldAt,
           paymentMethod:v.paymentMethod??"cash",reference:v.reference??null,notes:null,isOpeningBalance:false
         });
         await tx.insert(cashEntries).values({
           userId:owner.id,entryType:"income",category:"gem_sale",entryDate:v.soldAt,
-          description:"Sale "+v.invoiceNumber,amount:String(v.amountPaid),currency:v.currency,
+          description:"Sale "+invoiceNumber,amount:String(v.amountPaid),currency:v.currency,
           exchangeRateToLkr:String(v.exchangeRateToLkr),contactId:v.customerId??null,
-          saleId:sale.id,paymentMethod:v.paymentMethod??null,reference:v.reference??"RCT-"+v.soldAt.replaceAll("-","")+"-"+sale.id.slice(0,8).toUpperCase()
+          saleId:sale.id,paymentMethod:v.paymentMethod??null,reference:v.reference??receiptNumber
         });
       }
       await tx.insert(auditEvents).values({
         userId:owner.id,entityType:"sale",entityId:sale.id,action:"created",
-        details:{invoiceNumber:v.invoiceNumber,lineCount:v.lines.length,total,currency:v.currency,soldItems}
+        details:{invoiceNumber,lineCount:v.lines.length,total,currency:v.currency,soldItems}
       });
       return {sale,items:soldItems};
     });

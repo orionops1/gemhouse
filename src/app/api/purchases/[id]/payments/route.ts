@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getTransactionalDb } from "@/lib/db/transaction";
 import { auditEvents, cashEntries, purchasePayments, purchases } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
+import { isAutoNumber, nextDocumentNumber } from "@/lib/api/sequences";
 
 export const dynamic="force-dynamic";
 const optionalText=(max:number)=>z.preprocess(value=>value===""||value===null?undefined:value,z.string().trim().max(max).optional());
@@ -27,13 +28,14 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
     const payment=await getTransactionalDb().transaction(async tx=>{
       const [purchase]=await tx.select().from(purchases).where(and(eq(purchases.id,id),eq(purchases.userId,owner.id))).for("update").limit(1);
       if(!purchase)throw new Error("purchase_not_found");
+      if(purchase.status==="void")throw new Error("purchase_is_void");
       const paid=Number(purchase.amountPaid)+v.amount;
       const total=Number(purchase.total);
       if(paid>total+0.000001)throw new Error("payment_exceeds_balance");
       const paymentStatus=paid>=total?"paid":"partial";
       const [updated]=await tx.update(purchases).set({amountPaid:String(paid),paymentStatus,updatedAt:new Date()})
         .where(and(eq(purchases.id,id),eq(purchases.userId,owner.id))).returning();
-      const receiptNumber=v.receiptNumber??("SUP-RCT-"+v.paidAt.replaceAll("-","")+"-"+purchase.id.slice(0,6).toUpperCase()+"-"+Date.now().toString().slice(-4));
+      const receiptNumber=isAutoNumber(v.receiptNumber)?await nextDocumentNumber(tx,owner.id,"SUP-RCT"):v.receiptNumber!.trim();
       const [receipt]=await tx.insert(purchasePayments).values({
         userId:owner.id,purchaseId:purchase.id,receiptNumber,amount:String(v.amount),
         currency:purchase.currency,paidAt:v.paidAt,paymentMethod:v.paymentMethod??"cash",
@@ -56,7 +58,7 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
   }catch(error){
     const message=error instanceof Error?error.message:"unknown_error";
     if(message==="purchase_not_found")return Response.json({error:message},{status:404});
-    if(message==="payment_exceeds_balance"||message.includes("purchase_payments_user_receipt_unique"))
+    if(message==="payment_exceeds_balance"||message==="purchase_is_void"||message.includes("purchase_payments_user_receipt_unique"))
       return Response.json({error:message.includes("purchase_payments_user_receipt_unique")?"duplicate_receipt_number":message},{status:409});
     console.error("Purchase payment failed:",error);
     return Response.json({error:"purchase_payment_failed"},{status:500});

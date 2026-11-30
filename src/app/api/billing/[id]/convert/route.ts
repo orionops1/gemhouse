@@ -3,10 +3,11 @@ import { z } from "zod";
 import { getTransactionalDb } from "@/lib/db/transaction";
 import { auditEvents,billingDocuments,billingLines,billingPayments,customerOrders } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
+import { isAutoNumber,nextDocumentNumber } from "@/lib/api/sequences";
 
 export const dynamic="force-dynamic";
 const schema=z.object({
- documentNumber:z.string().trim().min(3).max(60),
+ documentNumber:z.string().trim().max(60).optional(),
  issueDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
  dueDate:z.preprocess(value=>value===""||value===null?undefined:value,z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional())
 }).strict();
@@ -39,9 +40,10 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
    const openingPayment=order?Number(order.depositPaid):0;
    if(openingPayment>Number(quote.total)+0.000001)throw new Error("billing_opening_deposit_exceeds_total");
    const status=openingPayment>=Number(quote.total)&&Number(quote.total)>0?"paid":openingPayment>0?"partially_paid":"issued";
+   const documentNumber=isAutoNumber(value.documentNumber)?await nextDocumentNumber(tx,owner.id,"SVC"):value.documentNumber!.trim();
    const [invoice]=await tx.insert(billingDocuments).values({
     userId:owner.id,customerId:quote.customerId,customerOrderId:quote.customerOrderId,
-    documentNumber:value.documentNumber,documentType:"invoice",status,
+    documentNumber,documentType:"invoice",status,
     issueDate:value.issueDate,dueDate:value.dueDate??quote.dueDate,
     currency:quote.currency,exchangeRateToLkr:quote.exchangeRateToLkr,
     subtotal:quote.subtotal,discount:quote.discount,taxRate:quote.taxRate,taxAmount:quote.taxAmount,
@@ -56,21 +58,21 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
    })));
    if(openingPayment>0&&order){
     await tx.insert(billingPayments).values({
-     userId:owner.id,documentId:invoice.id,receiptNumber:"OPEN-"+value.documentNumber,
+     userId:owner.id,documentId:invoice.id,receiptNumber:"OPEN-"+documentNumber,
      amount:String(openingPayment),currency:quote.currency,paidAt:order.receivedAt,
      paymentMethod:"previously_received",reference:order.orderNumber,
      notes:"Deposit carried forward from the existing customer order record.",isOpeningBalance:true
     });
    }
    await tx.update(billingDocuments).set({
-    status:"accepted",convertedToInvoiceNumber:value.documentNumber,updatedAt:new Date()
+    status:"accepted",convertedToInvoiceNumber:documentNumber,updatedAt:new Date()
    }).where(and(eq(billingDocuments.id,quote.id),eq(billingDocuments.userId,owner.id)));
    if(order)await tx.update(customerOrders).set({
     quotedAmount:quote.total,currency:quote.currency,exchangeRateToLkr:quote.exchangeRateToLkr,updatedAt:new Date()
    }).where(and(eq(customerOrders.id,order.id),eq(customerOrders.userId,owner.id)));
    await tx.insert(auditEvents).values({
     userId:owner.id,entityType:"billing_document",entityId:invoice.id,action:"quotation_converted",
-    details:{quotationNumber:quote.documentNumber,invoiceNumber:value.documentNumber,total:quote.total,currency:quote.currency}
+    details:{quotationNumber:quote.documentNumber,invoiceNumber:documentNumber,total:quote.total,currency:quote.currency}
    });
    return {invoice,quotationNumber:quote.documentNumber,openingPayment};
   });

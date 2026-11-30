@@ -352,3 +352,13 @@ export const billingPayments = pgTable("billing_payments", {
   uniqueIndex("billing_payments_user_receipt_unique").on(t.userId,t.receiptNumber),
   index("billing_payments_user_document_idx").on(t.userId,t.documentId,t.paidAt)
 ]);
+
+export const documentSequences = pgTable("document_sequences", {
+  id:uuid("id").defaultRandom().primaryKey(),
+  userId:text("user_id").notNull().references(()=>user.id,{onDelete:"cascade"}),
+  prefix:text("prefix").notNull(),
+  lastValue:integer("last_value").notNull().default(0),
+  updatedAt:timestamp("updated_at").notNull().defaultNow()
+}, t=>[
+  uniqueIndex("document_sequences_user_prefix_unique").on(t.userId,t.prefix)
+]);

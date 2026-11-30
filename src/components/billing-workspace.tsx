@@ -19,7 +19,7 @@ type Document={
  orderType:string|null;lines:BillingLine[];payments:Payment[];
 };
 type SaleRecord={
- id:string;customerId:string|null;invoiceNumber:string;soldAt:string;dueDate:string|null;currency:string;exchangeRateToLkr:string;
+ id:string;status?:string;customerId:string|null;invoiceNumber:string;soldAt:string;dueDate:string|null;currency:string;exchangeRateToLkr:string;
  subtotal:string;discount:string;taxRate:string;taxAmount:string;total:string;amountPaid:string;
  paymentStatus:string;reference:string|null;notes:string|null;
  lines:{id:string;sku:string;name:string;unit:string;quantity:number;weightCt:string|null;itemWeightCt:string|null;unitPrice:string;lineTotal:string;notes:string|null}[];
@@ -27,7 +27,7 @@ type SaleRecord={
 };
 import {businessDate} from "@/lib/dates";
 const today=()=>businessDate();
-const number=(prefix:string)=>prefix+"-"+today().replaceAll("-","")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
+const number=(_prefix:string)=>"AUTO";
 const freshLine=():LineForm=>({lineType:"service",description:"",quantity:"1",unit:"service",unitPrice:"",notes:""});
 const cap=(value:string)=>value.replaceAll("_"," ").replace(/\b\w/g,letter=>letter.toUpperCase());
 const round2=(value:number)=>Math.round((value+Number.EPSILON)*100)/100;
@@ -100,7 +100,7 @@ export function BillingWorkspace(){
     return {
      id:sale.id,source:"sale",customerId:sale.customerId||"",customerOrderId:null,
      documentNumber:sale.invoiceNumber,documentType:"invoice",
-     status:sale.paymentStatus==="paid"?"paid":sale.paymentStatus==="partial"?"partially_paid":"issued",
+     status:sale.status==="void"?"void":sale.paymentStatus==="paid"?"paid":sale.paymentStatus==="partial"?"partially_paid":"issued",
      issueDate:sale.soldAt,dueDate:sale.dueDate||null,currency:sale.currency,exchangeRateToLkr:sale.exchangeRateToLkr,
      subtotal:sale.subtotal,discount:sale.discount,taxRate:sale.taxRate||"0",taxAmount:sale.taxAmount||"0",
      total:sale.total,amountPaid:sale.amountPaid,convertedToInvoiceNumber:null,terms:null,notes:sale.notes,
@@ -158,7 +158,7 @@ export function BillingWorkspace(){
  function resetForm(){
   setDocumentType("invoice");setDocumentNumber(number("SVC"));setCustomerId("");setCustomerOrderId("");setShowCustomerAdd(false);
   setIssueDate(today());setDueDate("");setCurrency("LKR");setFx("1");setDiscount("0");setTaxRate("0");
-  setTerms("Payment is due by the date stated above.");setNotes("");setLines([freshLine()]);
+  setTerms("Payment is due by the date stated above.");setNotes("");setLines([freshLine()]);setError("");
  }
  function setLine(index:number,patch:Partial<LineForm>){
   setLines(current=>current.map((line,i)=>i===index?{...line,...patch}:line));
@@ -217,13 +217,13 @@ export function BillingWorkspace(){
   finally{setSaving(false);}
  }
  async function convertQuote(document:Document){
-  const invoiceNumber=number("SVC");
+  const invoiceNumber="AUTO";
   setSaving(true);setError("");setNotice("");
   try{
    const response=await fetch("/api/billing/"+document.id+"/convert",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({documentNumber:invoiceNumber,issueDate:today(),dueDate:document.dueDate||undefined})});
    const body=await response.json();
    if(!response.ok)throw new Error(body.error==="billing_order_already_invoiced"?"This order already has an invoice.":body.error||"Unable to convert quotation.");
-   setSelectedId(body.invoice.id);setSelectedReceipt(null);setNotice("Quotation converted to invoice "+invoiceNumber+".");await refresh();
+   setSelectedId(body.invoice.id);setSelectedReceipt(null);setNotice("Quotation converted to invoice "+(body.invoice?.documentNumber||invoiceNumber)+".");await refresh();
   }catch(e){setError(e instanceof Error?e.message:"Unable to convert quotation.");}
   finally{setSaving(false);}
  }
@@ -306,25 +306,25 @@ export function BillingWorkspace(){
      <div className="form-grid">
       <label>Document type<select value={documentType} onChange={event=>{const value=event.target.value;setDocumentType(value);setDocumentNumber(number(value==="quotation"?"QT":"SVC"));}}><option value="invoice">Service invoice</option><option value="quotation">Quotation</option></select></label>
       <label>Document number<input required value={documentNumber} onChange={event=>setDocumentNumber(event.target.value)}/></label>
-      <label>Customer *<select required value={customerId} onChange={event=>{setCustomerId(event.target.value);setCustomerOrderId("");}}><option value="">Choose a customer</option>{contacts.filter(contact=>contact.contactType==="customer").map(contact=><option key={contact.id} value={contact.id}>{contact.name}{contact.company?" · "+contact.company:""}</option>)}</select></label>
-      <div className="full-field customer-add-toggle"><button type="button" className="secondary-button" onClick={()=>setShowCustomerAdd(value=>!value)}><Plus size={14}/> Add a new customer</button></div>
+      <label>Customer *<select required value={customerId} onChange={event=>{setCustomerId(event.target.value);setCustomerOrderId("");}}><option value="">Choose a customer</option>{contacts.filter(contact=>["customer","other"].includes(contact.contactType)).map(contact=><option key={contact.id} value={contact.id}>{contact.name}{contact.company?" · "+contact.company:""}</option>)}</select></label>
+      <div className="full-field customer-add-toggle"><button type="button" className="secondary-button" onClick={()=>setShowCustomerAdd(value=>!value)}><Plus size={14}/> {showCustomerAdd?"Close new customer form":"Add a new customer"}</button></div>
+      {showCustomerAdd&&<div className="full-field"><CustomerQuickAdd onCancel={()=>setShowCustomerAdd(false)} onCreated={customer=>{
+       setContacts(current=>[customer,...current.filter(contact=>contact.id!==customer.id)]);
+       setCustomerId(customer.id);setCustomerOrderId("");setShowCustomerAdd(false);
+      }}/></div>}
       <label>Link to service order<select value={customerOrderId} onChange={event=>chooseOrder(event.target.value)}><option value="">No order linked</option>{linkedOrders.map(order=><option key={order.id} value={order.id}>{order.orderNumber} · {order.title}</option>)}</select></label>
       <label>Issue date<input type="date" required value={issueDate} onChange={event=>setIssueDate(event.target.value)}/></label>
-      <label>Due date<input type="date" value={dueDate} onChange={event=>setDueDate(event.target.value)}/></label>
-      <label>Currency<select value={currency} onChange={event=>setCurrency(event.target.value)}>{["LKR","USD","EUR","GBP","AED"].map(value=><option key={value}>{value}</option>)}</select></label>
+      <label>Due date<input type="date" min={issueDate} value={dueDate} onChange={event=>setDueDate(event.target.value)}/></label>
+      <label>Currency<select value={currency} onChange={event=>{const next=event.target.value;setCurrency(next);if(next==="LKR")setFx("1");}}>{["LKR","USD","EUR","GBP","AED"].map(value=><option key={value}>{value}</option>)}</select></label>
       <label>Exchange rate to LKR<input type="number" min="0.000001" step="0.000001" required value={fx} onChange={event=>setFx(event.target.value)}/></label>
       <label>Discount<input type="number" min="0" step="0.01" value={discount} onChange={event=>setDiscount(event.target.value)}/></label>
       <label>Tax rate (%)<input type="number" min="0" max="100" step="0.001" value={taxRate} onChange={event=>setTaxRate(event.target.value)}/><small>Use only the rate applicable to your business.</small></label>
       <label className="full-field">Payment terms<input value={terms} onChange={event=>setTerms(event.target.value)} placeholder="e.g. 50% deposit, balance on collection"/></label>
       <label className="full-field">Internal / document notes<textarea rows={2} value={notes} onChange={event=>setNotes(event.target.value)}/></label>
      </div>
-     {showCustomerAdd&&<CustomerQuickAdd onCancel={()=>setShowCustomerAdd(false)} onCreated={customer=>{
-      setContacts(current=>[customer,...current.filter(contact=>contact.id!==customer.id)]);
-      setCustomerId(customer.id);setCustomerOrderId("");setShowCustomerAdd(false);
-     }}/>}
      <div className="billing-lines-heading"><div><h3>Charges</h3><p>Use a line for each service, labour charge or agreed expense.</p></div><button type="button" className="secondary-button" onClick={()=>setLines(current=>[...current,freshLine()])}><Plus size={14}/> Add line</button></div>
      <div className="billing-line-list">{lines.map((line,index)=><article className="billing-line-card" key={index}>
-      <div className="billing-line-card-head"><strong>Charge {index+1}</strong>{lines.length>1&&<button type="button" className="commerce-remove" onClick={()=>setLines(current=>current.filter((_,i)=>i!==index))}>Remove</button>}</div>
+      <div className="billing-line-card-head"><strong>Charge {index+1} · {fmt((Number(line.quantity)||0)*(Number(line.unitPrice)||0),currency)}</strong>{lines.length>1&&<button type="button" className="commerce-remove" onClick={()=>setLines(current=>current.filter((_,i)=>i!==index))}>Remove</button>}</div>
       <div className="billing-line-fields">
        <label>Type<select value={line.lineType} onChange={event=>setLine(index,{lineType:event.target.value})}><option value="service">Service</option><option value="gem">Gem-related charge</option><option value="other">Other</option></select></label>
        <label className="billing-line-description">Description<input required value={line.description} onChange={event=>setLine(index,{description:event.target.value})} placeholder="e.g. Sapphire cutting and polishing"/></label>
@@ -370,7 +370,7 @@ export function BillingWorkspace(){
       {selectedReceipt.notes&&<p className="billing-paper-notes">{selectedReceipt.notes}</p>}
       <footer><span>Received by {profile?.businessName||"Gemhouse"} · Please retain this receipt for your records.</span>{profile?.invoiceFooter&&<p>{profile.invoiceFooter}</p>}</footer>
      </div>:<div className="billing-document-paper">
-      <div className="billing-paper-brand"><span className="billing-paper-mark">G</span><div><strong>GEMHOUSE</strong><small>GEM & JEWELLERY</small></div><span className="billing-paper-kind">{selected.documentType==="quotation"?"QUOTATION":selected.source==="sale"?"PRODUCT INVOICE":"SERVICE INVOICE"}</span></div>
+      <div className="billing-paper-brand"><span className="billing-paper-mark">{(profile?.businessName||"G").slice(0,1).toUpperCase()}</span><div><strong>{profile?.businessName||"GEMHOUSE"}</strong><small>{profile?.registeredName||"GEM & JEWELLERY"}</small>{profile?.address&&<small className="billing-seller-details">{profile.address}</small>}{(profile?.phone||profile?.email)&&<small className="billing-seller-details">{[profile.phone,profile.email].filter(Boolean).join(" · ")}</small>}</div><span className="billing-paper-kind">{selected.documentType==="quotation"?"QUOTATION":selected.source==="sale"?"PRODUCT INVOICE":"SERVICE INVOICE"}</span></div>
       <div className="billing-paper-meta"><div><span>DOCUMENT NUMBER</span><strong>{selected.documentNumber}</strong><span>ISSUE DATE</span><strong>{selected.issueDate}</strong><span>DUE DATE</span><strong>{selected.dueDate||"On agreement"}</strong></div><div><span>BILL TO</span><strong>{selected.customerName}</strong>{selected.customerCompany&&<strong>{selected.customerCompany}</strong>}{selected.customerAddress&&<span>{selected.customerAddress}</span>}{selected.customerEmail&&<span>{selected.customerEmail}</span>}{selected.customerPhone&&<span>{selected.customerPhone}</span>}</div></div>
       {selected.orderNumber&&<div className="billing-paper-order"><span>SERVICE ORDER</span><strong>{selected.orderNumber} · {selected.orderTitle}</strong></div>}
       {selected.source==="sale"&&<div className="billing-paper-order"><span>SALE INVOICE</span><strong>Goods supplied and stock recorded against this invoice</strong></div>}

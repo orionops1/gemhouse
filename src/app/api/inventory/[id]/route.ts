@@ -27,10 +27,10 @@ const patchSchema=z.object({
   refractiveIndex:textField(80),specificGravity:numberField(100),fluorescence:textField(120),
   pleochroism:textField(120),microscopeNotes:textField(5000),spectroscopeNotes:textField(5000),
   certificateLab:textField(120),certificateNumber:textField(120),
-  certificateDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  certificateDate:z.preprocess(v=>v===""?null:v,z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional()),
   certificateStatus:textField(60),barcode:textField(120),
   costCurrency:z.string().trim().length(3).optional(),askingCurrency:z.string().trim().length(3).optional(),
-  acquiredAt:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional()
+  acquiredAt:z.preprocess(v=>v===""?null:v,z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional())
 }).strict();
 
 export async function GET(request:Request,{params}:{params:Promise<{id:string}>}) {

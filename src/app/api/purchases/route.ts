@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { getTransactionalDb } from "@/lib/db/transaction";
 import { auditEvents, contacts, inventoryItems, purchaseLines, purchasePayments, purchases, stockMovements, cashEntries } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
+import { isAutoNumber, nextDocumentNumber } from "@/lib/api/sequences";
 
 export const dynamic="force-dynamic";
 
@@ -31,7 +32,7 @@ const lineSchema=z.object({
   if(v.newItem?.itemType==="gem_parcel" && (v.quantity!==1 || !v.weightCt || v.weightCt<=0))ctx.addIssue({code:"custom",message:"A gem parcel is one specimen record and needs a carat weight.",path:["weightCt"]});
 });
 const schema=z.object({
-  purchaseNumber:z.string().trim().min(2).max(50),
+  purchaseNumber:z.string().trim().max(50).optional(),
   supplierId:z.string().uuid().optional(),
   purchasedAt:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   currency:z.enum(["LKR","USD","EUR","GBP","AED"]).default("LKR"),
@@ -86,8 +87,9 @@ export async function POST(request:Request) {
         const [supplier]=await tx.select({id:contacts.id}).from(contacts).where(and(eq(contacts.id,v.supplierId),eq(contacts.userId,owner.id))).limit(1);
         if(!supplier)throw new Error("purchase_supplier_not_found");
       }
+      const purchaseNumber=isAutoNumber(v.purchaseNumber)?await nextDocumentNumber(tx,owner.id,"PUR"):v.purchaseNumber!.trim();
       const [purchase]=await tx.insert(purchases).values({
-        userId:owner.id,supplierId:v.supplierId??null,purchaseNumber:v.purchaseNumber,purchasedAt:v.purchasedAt,
+        userId:owner.id,supplierId:v.supplierId??null,purchaseNumber,purchasedAt:v.purchasedAt,
         currency:v.currency,exchangeRateToLkr:String(v.exchangeRateToLkr),subtotal:String(subtotal),fees:String(v.fees),
         total:String(total),amountPaid:String(v.amountPaid),status:"received",paymentStatus,
         reference:v.reference??null,notes:v.notes??null
@@ -139,12 +141,12 @@ export async function POST(request:Request) {
         await tx.insert(stockMovements).values({
           userId:owner.id,itemId,movementType:"purchase",quantityChange:isParcel?0:line.quantity,
           weightChangeCt:line.weightCt===undefined?"0":String(line.weightCt),
-          toLocation:itemLocation,reference:v.purchaseNumber,notes:isParcel?"Gem parcel weight received":"Stock received from purchase"
+          toLocation:itemLocation,reference:purchaseNumber,notes:isParcel?"Gem parcel weight received":"Stock received from purchase"
         });
         createdItems.push({id:itemId,sku});
       }
       if(v.amountPaid>0){
-        const receiptNumber="SUP-RCT-"+v.purchasedAt.replaceAll("-","")+"-"+purchase.id.slice(0,8).toUpperCase();
+        const receiptNumber=await nextDocumentNumber(tx,owner.id,"SUP-RCT");
         await tx.insert(purchasePayments).values({
           userId:owner.id,purchaseId:purchase.id,
           receiptNumber,
@@ -154,14 +156,14 @@ export async function POST(request:Request) {
         });
         await tx.insert(cashEntries).values({
           userId:owner.id,entryType:"expense",category:"gem_purchase",entryDate:v.purchasedAt,
-          description:"Purchase "+v.purchaseNumber,amount:String(v.amountPaid),currency:v.currency,
+          description:"Purchase "+purchaseNumber,amount:String(v.amountPaid),currency:v.currency,
           exchangeRateToLkr:String(v.exchangeRateToLkr),contactId:v.supplierId??null,
           purchaseId:purchase.id,paymentMethod:v.paymentMethod??null,reference:v.reference??receiptNumber
         });
       }
       await tx.insert(auditEvents).values({
         userId:owner.id,entityType:"purchase",entityId:purchase.id,action:"created",
-        details:{purchaseNumber:v.purchaseNumber,lineCount:v.lines.length,total,currency:v.currency,createdItems}
+        details:{purchaseNumber,lineCount:v.lines.length,total,currency:v.currency,createdItems}
       });
       return {purchase,items:createdItems};
     });

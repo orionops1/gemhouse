@@ -6,8 +6,9 @@ import { getOwner } from "@/lib/api/owner";
 
 export const dynamic="force-dynamic";
 const escape=(value:unknown)=>{
-  const text=value===null||value===undefined?"":value instanceof Date?value.toISOString():String(value);
-  return `"${text.replaceAll('"','""')}"`;
+  const raw=value===null||value===undefined?"":value instanceof Date?value.toISOString():String(value);
+  const safe=/^[=+\-@\t\r]/.test(raw)?"'"+raw:raw;
+  return `"${safe.replaceAll('"','""')}"`;
 };
 
 export async function GET(request:Request) {

@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { getTransactionalDb } from "@/lib/db/transaction";
 import { auditEvents,billingDocuments,billingLines,billingPayments,cashEntries,contacts,customerOrders } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
+import { isAutoNumber,nextDocumentNumber } from "@/lib/api/sequences";
 
 export const dynamic="force-dynamic";
 const optionalDate=z.preprocess(value=>value===""||value===null?undefined:value,z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional());
@@ -18,7 +19,7 @@ const lineSchema=z.object({
 }).strict();
 const schema=z.object({
  documentType:z.enum(["quotation","invoice"]),
- documentNumber:z.string().trim().min(3).max(60),
+ documentNumber:z.string().trim().max(60).optional(),
  customerId:z.string().uuid(),
  customerOrderId:z.preprocess(value=>value===""||value===null?undefined:value,z.string().uuid().optional()),
  issueDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -29,7 +30,11 @@ const schema=z.object({
  taxRate:z.coerce.number().finite().min(0).max(100).default(0),
  terms:optionalText(2000),notes:optionalText(3000),
  lines:z.array(lineSchema).min(1).max(100)
-}).strict();
+}).strict().superRefine((value,ctx)=>{
+ if(value.dueDate&&value.dueDate<value.issueDate){
+  ctx.addIssue({code:"custom",path:["dueDate"],message:"Due date cannot be before issue date."});
+ }
+});
 const round2=(value:number)=>Math.round((value+Number.EPSILON)*100)/100;
 
 export async function GET(request:Request){
@@ -101,9 +106,10 @@ export async function POST(request:Request){
    const openingPayment=value.documentType==="invoice"&&order?Number(order.depositPaid):0;
    if(openingPayment>total+0.000001)throw new Error("billing_opening_deposit_exceeds_total");
    const status=value.documentType==="quotation"?"sent":openingPayment>=total&&total>0?"paid":openingPayment>0?"partially_paid":"issued";
+   const documentNumber=isAutoNumber(value.documentNumber)?await nextDocumentNumber(tx,owner.id,value.documentType==="quotation"?"QT":"SVC"):value.documentNumber!.trim();
    const [document]=await tx.insert(billingDocuments).values({
     userId:owner.id,customerId:value.customerId,customerOrderId:order?.id??null,
-    documentNumber:value.documentNumber,documentType:value.documentType,status,
+    documentNumber,documentType:value.documentType,status,
     issueDate:value.issueDate,dueDate:value.dueDate??null,currency:value.currency,
     exchangeRateToLkr:String(value.exchangeRateToLkr),subtotal:String(subtotal),
     discount:String(value.discount),taxRate:String(value.taxRate),taxAmount:String(taxAmount),
@@ -118,7 +124,7 @@ export async function POST(request:Request){
    })));
    if(openingPayment>0&&order){
     await tx.insert(billingPayments).values({
-     userId:owner.id,documentId:document.id,receiptNumber:"OPEN-"+value.documentNumber,
+     userId:owner.id,documentId:document.id,receiptNumber:"OPEN-"+documentNumber,
      amount:String(openingPayment),currency:value.currency,paidAt:order.receivedAt,
      paymentMethod:"previously_received",reference:order.orderNumber,
      notes:"Deposit carried forward from the existing customer order record.",isOpeningBalance:true
@@ -131,7 +137,7 @@ export async function POST(request:Request){
    }
    await tx.insert(auditEvents).values({
     userId:owner.id,entityType:"billing_document",entityId:document.id,action:"created",
-    details:{documentNumber:value.documentNumber,documentType:value.documentType,total,currency:value.currency,customerId:value.customerId,customerOrderId:order?.id??null,openingPayment}
+    details:{documentNumber,documentType:value.documentType,total,currency:value.currency,customerId:value.customerId,customerOrderId:order?.id??null,openingPayment}
    });
    return {document,openingPayment};
   });

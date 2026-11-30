@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getTransactionalDb } from "@/lib/db/transaction";
 import { auditEvents, cashEntries, salePayments, sales } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
+import { isAutoNumber, nextDocumentNumber } from "@/lib/api/sequences";
 
 export const dynamic="force-dynamic";
 const optionalText=(max:number)=>z.preprocess(value=>value===""||value===null?undefined:value,z.string().trim().max(max).optional());
@@ -27,13 +28,14 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
     const payment=await getTransactionalDb().transaction(async tx=>{
       const [sale]=await tx.select().from(sales).where(and(eq(sales.id,id),eq(sales.userId,owner.id))).for("update").limit(1);
       if(!sale)throw new Error("sale_not_found");
+      if(sale.status==="void")throw new Error("sale_is_void");
       const paid=Number(sale.amountPaid)+v.amount;
       const total=Number(sale.total);
       if(paid>total+0.000001)throw new Error("payment_exceeds_balance");
       const paymentStatus=paid>=total?"paid":"partial";
       const [updated]=await tx.update(sales).set({amountPaid:String(paid),paymentStatus,updatedAt:new Date()})
         .where(and(eq(sales.id,id),eq(sales.userId,owner.id))).returning();
-      const receiptNumber=v.receiptNumber??("RCT-"+v.paidAt.replaceAll("-","")+"-"+sale.id.slice(0,6).toUpperCase()+"-"+Date.now().toString().slice(-4));
+      const receiptNumber=isAutoNumber(v.receiptNumber)?await nextDocumentNumber(tx,owner.id,"RCT"):v.receiptNumber!.trim();
       const [payment]=await tx.insert(salePayments).values({
         userId:owner.id,saleId:sale.id,receiptNumber,amount:String(v.amount),
         currency:sale.currency,paidAt:v.paidAt,paymentMethod:v.paymentMethod??"cash",
@@ -56,7 +58,7 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
   }catch(error){
     const message=error instanceof Error?error.message:"unknown_error";
     if(message==="sale_not_found")return Response.json({error:message},{status:404});
-    if(message==="payment_exceeds_balance"||message.includes("sale_payments_user_receipt_unique"))
+    if(message==="payment_exceeds_balance"||message==="sale_is_void"||message.includes("sale_payments_user_receipt_unique"))
       return Response.json({error:message.includes("sale_payments_user_receipt_unique")?"duplicate_receipt_number":message},{status:409});
     console.error("Sale payment failed:",error);
     return Response.json({error:"sale_payment_failed"},{status:500});

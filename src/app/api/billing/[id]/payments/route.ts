@@ -3,10 +3,11 @@ import { z } from "zod";
 import { getTransactionalDb } from "@/lib/db/transaction";
 import { auditEvents,billingDocuments,billingPayments,cashEntries,customerOrders } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
+import { isAutoNumber,nextDocumentNumber } from "@/lib/api/sequences";
 
 export const dynamic="force-dynamic";
 const schema=z.object({
- receiptNumber:z.string().trim().min(3).max(60),
+ receiptNumber:z.string().trim().max(60).optional(),
  amount:z.coerce.number().finite().positive().max(100000000000),
  paidAt:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
  paymentMethod:z.enum(["cash","bank_transfer","card","cheque","other"]).default("cash"),
@@ -33,8 +34,9 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
    const total=Number(document.total);
    if(paid>total+0.000001)throw new Error("payment_exceeds_balance");
    const paymentStatus=paid>=total?"paid":"partially_paid";
+   const receiptNumber=isAutoNumber(value.receiptNumber)?await nextDocumentNumber(tx,owner.id,"RCT"):value.receiptNumber!.trim();
    const [payment]=await tx.insert(billingPayments).values({
-    userId:owner.id,documentId:document.id,receiptNumber:value.receiptNumber,
+    userId:owner.id,documentId:document.id,receiptNumber,
     amount:String(value.amount),currency:document.currency,paidAt:value.paidAt,
     paymentMethod:value.paymentMethod,reference:value.reference??null,notes:value.notes??null
    }).returning();
@@ -56,11 +58,11 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
     description:"Payment for service invoice "+document.documentNumber,amount:String(value.amount),
     currency:document.currency,exchangeRateToLkr:document.exchangeRateToLkr,
     contactId:document.customerId,paymentMethod:value.paymentMethod,
-    reference:value.reference??value.receiptNumber,notes:value.notes??null
+    reference:value.reference??receiptNumber,notes:value.notes??null
    });
    await tx.insert(auditEvents).values({
     userId:owner.id,entityType:"billing_document",entityId:document.id,action:"payment_received",
-    details:{receiptNumber:value.receiptNumber,amount:value.amount,currency:document.currency,paymentStatus,reference:value.reference??null}
+    details:{receiptNumber,amount:value.amount,currency:document.currency,paymentStatus,reference:value.reference??null}
    });
    return {document:updated,payment,remaining:Math.max(0,total-paid),orderDepositPaid};
   });

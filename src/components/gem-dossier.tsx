@@ -134,7 +134,12 @@ export function GemDossier({id}:{id:string}) {
     try {
       const response=await fetch(`/api/inventory/${id}`,{method:"DELETE"});
       const result=await response.json();
-      if(!response.ok) throw new Error(result.error==="item_in_processing"?"Complete or cancel the active processing job before archiving this item.":result.error||"Unable to archive this item.");
+      if(!response.ok) throw new Error(
+        result.error==="item_in_processing"?"Complete or cancel the active processing job before archiving this item.":
+        result.error==="item_is_mounted_component"?"Unmount this gemstone from its jewellery item before archiving it.":
+        result.error==="item_has_mounted_stones"?"Unmount the linked gemstones from this jewellery item before archiving it.":
+        result.error||"Unable to archive this item."
+      );
       setNotice("Item archived.");await refresh();
     } catch(e) {setError(e instanceof Error?e.message:"Unable to archive this item.");}
     finally {setSaving(false);}

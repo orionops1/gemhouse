@@ -144,6 +144,12 @@ export async function DELETE(request:Request,{params}:{params:Promise<{id:string
       if(!current)throw new Error("not_found");
       if(current.status==="in_processing")throw new Error("item_in_processing");
       if(current.status==="archived")return {item:current,alreadyArchived:true};
+      const [mountedComponent]=await tx.select({id:jewelleryStones.id}).from(jewelleryStones)
+        .where(and(eq(jewelleryStones.userId,owner.id),eq(jewelleryStones.stoneItemId,current.id))).limit(1);
+      if(mountedComponent)throw new Error("item_is_mounted_component");
+      const [mountedParts]=await tx.select({id:jewelleryStones.id}).from(jewelleryStones)
+        .where(and(eq(jewelleryStones.userId,owner.id),eq(jewelleryStones.jewelleryItemId,current.id))).limit(1);
+      if(mountedParts)throw new Error("item_has_mounted_stones");
       if(!["sold","out_of_stock","processed"].includes(current.status)){
         await tx.insert(stockMovements).values({
           userId:owner.id,itemId:id,movementType:"archive",
@@ -165,7 +171,7 @@ export async function DELETE(request:Request,{params}:{params:Promise<{id:string
   } catch(error) {
     const message=error instanceof Error?error.message:"unknown_error";
     if(message==="not_found")return Response.json({error:"not_found"},{status:404});
-    if(message==="item_in_processing")return Response.json({error:"item_in_processing"},{status:409});
+    if(message==="item_in_processing"||message==="item_is_mounted_component"||message==="item_has_mounted_stones")return Response.json({error:message},{status:409});
     console.error("Gem archive failed:",error);
     return Response.json({error:"inventory_archive_failed"},{status:500});
   }

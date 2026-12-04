@@ -23,3 +23,10 @@ Each document records its currency and exchange rate to LKR. Payment receipts us
 Print / Save PDF produces a customer document or receipt. The WhatsApp action prepares a message with the document number, total, due date and invoice balance where applicable. It opens WhatsApp for the owner to review and send; it does not send automatically.
 
 The existing read-only customer order tracking page remains a progress tracker. It does not expose quotations, invoices, deposits, or balances.
+
+
+## Voids, returns and refunds
+
+Voiding a sale or purchase reverses the corresponding inventory movement only when the goods are physically returned. A void does not imply that money was refunded. Existing receipts and payment totals remain as historical records. Record an actual customer refund as a Cashbook expense, or a supplier refund as a Cashbook income, only when the money changes hands; include the original invoice or purchase reference. This avoids creating a fictional cash movement when a document is cancelled but a refund is still pending or settled by credit.
+
+A full return, partial return, damaged-goods decision, supplier credit and customer refund are distinct business events. The current void action is a full stock reversal; a dedicated return/credit-note workflow remains part of the next operational-integrity phase.

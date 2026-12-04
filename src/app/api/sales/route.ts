@@ -2,7 +2,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getTransactionalDb } from "@/lib/db/transaction";
-import { auditEvents, cashEntries, contacts, inventoryItems, saleLines, salePayments, sales, stockMovements } from "@/lib/db/schema";
+import { auditEvents, cashEntries, contacts, inventoryItems, jewelleryStones, saleLines, salePayments, sales, stockMovements } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
 import { isAutoNumber, nextDocumentNumber } from "@/lib/api/sequences";
 
@@ -90,6 +90,10 @@ export async function POST(request:Request) {
           .where(and(eq(inventoryItems.id,line.itemId),eq(inventoryItems.userId,owner.id)))
           .for("update").limit(1);
         if(!item)throw new Error("sale_item_not_found");
+        const [mountedComponent]=item.itemType==="gemstone"?await tx.select({id:jewelleryStones.id})
+          .from(jewelleryStones)
+          .where(and(eq(jewelleryStones.userId,owner.id),eq(jewelleryStones.stoneItemId,item.id))).limit(1):[null];
+        if(mountedComponent)throw new Error("stone_is_mounted_in_jewellery");
         if(item.status!=="in_stock" && item.status!=="reserved")throw new Error("sale_item_not_available");
         if(item.ownershipType!=="business")throw new Error("non_business_item_cannot_be_sold");
         if(item.itemType==="gemstone"&&line.quantity!==1)throw new Error("gemstone_quantity_must_be_one");
@@ -168,7 +172,7 @@ export async function POST(request:Request) {
     const message=error instanceof Error?error.message:"unknown_error";
     if(message.includes("sales_user_invoice_unique"))return Response.json({error:"duplicate_invoice_number"},{status:409});
     if(message==="sale_customer_not_found"||message==="sale_item_not_found")return Response.json({error:message},{status:404});
-    if(["sale_item_not_available","parcel_weight_required","parcel_quantity_must_be_one","gemstone_quantity_must_be_one","insufficient_parcel_weight","insufficient_stock","weight_only_sale_requires_parcel","non_business_item_cannot_be_sold"].includes(message))
+    if(["sale_item_not_available","stone_is_mounted_in_jewellery","parcel_weight_required","parcel_quantity_must_be_one","gemstone_quantity_must_be_one","insufficient_parcel_weight","insufficient_stock","weight_only_sale_requires_parcel","non_business_item_cannot_be_sold"].includes(message))
       return Response.json({error:message},{status:409});
     console.error("Sale create failed:",error);
     return Response.json({error:"sale_create_failed"},{status:500});

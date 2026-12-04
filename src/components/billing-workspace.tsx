@@ -70,6 +70,7 @@ export function BillingWorkspace(){
  const [discount,setDiscount]=useState("0"),[taxRate,setTaxRate]=useState("0");
  const [terms,setTerms]=useState("Payment is due by the date stated above."),[notes,setNotes]=useState("");
  const [lines,setLines]=useState<LineForm[]>([freshLine()]);
+ const [amountReceived,setAmountReceived]=useState("0");
  const [paymentDocumentId,setPaymentDocumentId]=useState(""),[paymentReceiptNumber,setPaymentReceiptNumber]=useState(()=>number("RCT"));
  const [paymentAmount,setPaymentAmount]=useState(""),[paymentDate,setPaymentDate]=useState(today());
  const [paymentMethod,setPaymentMethod]=useState("cash"),[paymentReference,setPaymentReference]=useState(""),[paymentNotes,setPaymentNotes]=useState("");
@@ -156,11 +157,18 @@ export function BillingWorkspace(){
  const taxAmount=round2(taxable*(Number(taxRate)||0)/100);
  const total=round2(taxable+taxAmount);
  const linkedOrders=orders.filter(order=>order.customerId===customerId);
+  const selectedOrder=linkedOrders.find(order=>order.id===customerOrderId)||null;
+  const carriedDeposit=documentType==="invoice"?Number(selectedOrder?.depositPaid||0):0;
+  const amountReceivedValue=Number(amountReceived)||0;
+  const maxAmountReceived=Math.max(0,total-carriedDeposit);
+  const paymentTooLarge=amountReceivedValue>maxAmountReceived+0.000001;
+  const balanceAfterIssue=Math.max(0,total-carriedDeposit-amountReceivedValue);
 
  function resetForm(){
   setDocumentType("invoice");setDocumentNumber(number("SVC"));setCustomerId("");setCustomerOrderId("");setShowCustomerAdd(false);
   setIssueDate(today());setDueDate("");setCurrency("LKR");setFx("1");setDiscount("0");setTaxRate("0");
-  setTerms("Payment is due by the date stated above.");setNotes("");setLines([freshLine()]);setError("");
+  setTerms("Payment is due by the date stated above.");setNotes("");setLines([freshLine()]);
+  setAmountReceived("0");setPaymentMethod("cash");setPaymentReference("");setError("");
  }
  function setLine(index:number,patch:Partial<LineForm>){
   setLines(current=>current.map((line,i)=>i===index?{...line,...patch}:line));
@@ -187,16 +195,23 @@ export function BillingWorkspace(){
    const response=await fetch("/api/billing",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
     documentType,documentNumber,customerId,customerOrderId:customerOrderId||undefined,
     issueDate,dueDate:dueDate||undefined,currency,exchangeRateToLkr:Number(fx),
-    discount:discountValue,taxRate:Number(taxRate)||0,terms:terms||undefined,notes:notes||undefined,
-    lines:lines.map(line=>({...line,quantity:Number(line.quantity),unitPrice:Number(line.unitPrice)}))
+    discount:discountValue,taxRate:Number(taxRate)||0,
+     amountReceived:documentType==="invoice"?amountReceivedValue:0,
+     paymentMethod,paymentReference:paymentReference||undefined,
+     terms:terms||undefined,notes:notes||undefined,
+     lines:lines.map(line=>({...line,quantity:Number(line.quantity),unitPrice:Number(line.unitPrice)}))
    })});
    const body=await response.json();
    if(!response.ok){
-    const messages:Record<string,string>={duplicate_document_number:"That document number is already in use.",billing_order_already_invoiced:"This service order already has an active invoice. Open that invoice to record further payments.",billing_opening_deposit_exceeds_total:"The order's recorded deposit is higher than this invoice total.",discount_exceeds_subtotal:"Discount cannot exceed the line subtotal."};
+    const messages:Record<string,string>={duplicate_document_number:"That document number is already in use.",billing_order_already_invoiced:"This service order already has an active invoice. Open that invoice to record further payments.",billing_opening_deposit_exceeds_total:"The order's recorded deposit is higher than this invoice total.",payment_exceeds_balance:"The amount received exceeds the balance available after the existing order deposit.",discount_exceeds_subtotal:"Discount cannot exceed the line subtotal."};
     throw new Error(messages[body.error]||body.error||"Unable to create billing document.");
    }
    setShowCreate(false);setSelectedId(body.document.id);setSelectedReceipt(null);resetForm();
-   setNotice(documentType==="quotation"?"Quotation created and added to the billing register.":"Service invoice issued. Any existing order deposit was carried forward.");await refresh();
+   setNotice(documentType==="quotation"
+     ?"Quotation created. No inventory was changed."
+     :amountReceivedValue>0
+      ?"Quick bill issued, payment recorded and receipt created. No inventory was changed."
+      ?"Quick bill issued. No inventory was changed.");await refresh();
   }catch(e){setError(e instanceof Error?e.message:"Unable to create billing document.");}
   finally{setSaving(false);}
  }
@@ -264,8 +279,8 @@ export function BillingWorkspace(){
   <div className="commerce-top"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Gemhouse overview</Link><span><ShieldCheck size={14}/> Private financial records</span></div>
   <header className="commerce-heading">
    <div className="commerce-icon"><Receipt size={23}/></div>
-   <div><span className="eyebrow">PRODUCT SALES & CUSTOMER SERVICES</span><h1>Billing & invoices</h1><p>One register for gemstone and jewellery sales, service invoices, quotations, customer balances and payment receipts.</p></div>
-   <div className="commerce-actions"><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button><a href="/sales" className="secondary-button"><ShoppingCart size={15}/> Sell stock & invoice</a><button className="primary-button" onClick={()=>{resetForm();setShowCreate(true);}}><Plus size={16}/> New service document</button></div>
+   <div><span className="eyebrow">PRODUCT SALES & MANUAL BILLING</span><h1>Billing & invoices</h1><p>Issue bills for non-stock items, gem-related charges and services, or view invoices created from stock sales.</p></div>
+    <div className="commerce-actions"><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button><a href="/sales" className="secondary-button"><ShoppingCart size={15}/> Sell stock & invoice</a><button className="primary-button" onClick={()=>{resetForm();setShowCreate(true);}}><Plus size={16}/> Quick Bill</button></div>
   </header>
   <div className="billing-summary">
    <article><span>OUTSTANDING · LKR EQUIVALENT</span><strong>{fmt(outstanding)}</strong><small>Product and service balances to collect</small></article>
@@ -273,7 +288,7 @@ export function BillingWorkspace(){
    <article><span>OPEN QUOTATIONS</span><strong>{quotations}</strong><small>Awaiting customer response</small></article>
    <article><span>OVERDUE INVOICES</span><strong className={overdue?"billing-overdue-value":""}>{overdue}</strong><small>Past due date with a balance</small></article>
   </div>
-  <div className="billing-scope-note"><ShieldCheck size={16}/><span>Product invoices are created from <strong>Sales</strong> so stock is deducted exactly once. Service invoices and quotations are created here. Both appear in this register with customer details, balances, printable invoices and receipt history.</span></div>
+  <div className="billing-scope-note"><ShieldCheck size={16}/><span>Use <strong>Quick Bill</strong> to type descriptions, quantities and prices for any non-stock goods, gem-related charges or services. It does not require an inventory item and never creates a stock movement. Use <strong>Sell stock & invoice</strong> only when an existing inventory item must be deducted from stock.</span></div>
   {manualWhatsAppUrl&&<div className="order-created-link"><MessageCircle size={16}/><strong>Customer message ready:</strong><a className="order-action primary" href={manualWhatsAppUrl} target="_blank" rel="noreferrer">Open WhatsApp to review and send</a><span>Review the text before sending.</span></div>}
   {notice&&<div className="dossier-notice"><ShieldCheck size={15}/>{notice}</div>}
   {error&&<div className="form-error commerce-error">{error}</div>}
@@ -290,7 +305,7 @@ export function BillingWorkspace(){
      {shown.map(document=>{
       const balance=Math.max(0,Number(document.total)-Number(document.amountPaid));
       return <tr key={document.id} className="commerce-clickable-row" onClick={()=>{setSelectedId(document.id);setSelectedReceipt(null);setManualWhatsAppUrl("");}}>
-       <td><button className="commerce-document-open" type="button" onClick={event=>{event.stopPropagation();setSelectedId(document.id);setSelectedReceipt(null);}}>{document.documentNumber}</button><small>{document.documentType==="quotation"?"Quotation":document.source==="sale"?"Product invoice":"Service invoice"}</small></td>
+       <td><button className="commerce-document-open" type="button" onClick={event=>{event.stopPropagation();setSelectedId(document.id);setSelectedReceipt(null);}}>{document.documentNumber}</button><small>{document.documentType==="quotation"?"Quotation":document.source==="sale"?"Product invoice":"Manual invoice · no stock"}</small></td>
        <td><strong>{document.customerName||"Customer"}</strong><small>{document.orderNumber?document.orderNumber+" · "+(document.orderTitle||"Service order"):document.customerCompany||"No order linked"}</small></td>
        <td>{document.issueDate}<small>{document.dueDate?"Due "+document.dueDate:"No due date"}</small></td>
        <td>{cap(document.documentType)}</td><td className="commerce-money">{fmt(document.total,document.currency)}</td><td>{fmt(document.amountPaid,document.currency)}</td>
@@ -299,14 +314,14 @@ export function BillingWorkspace(){
      })}
     </tbody></table></div>}
   </section>
-  <footer className="dossier-footer"><span>GEMHOUSE · BILLING</span><span>Service invoices, deposit balances and payment receipts</span></footer>
+  <footer className="dossier-footer"><span>GEMHOUSE · BILLING</span><span>Quick bills, quotations, product invoices and payment receipts</span></footer>
 
   {showCreate&&<div className="modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setShowCreate(false);}}>
    <section className="item-modal billing-create-modal" role="dialog" aria-modal="true">
-    <div className="modal-heading"><div><span className="eyebrow">CUSTOMER BILLING</span><h2>Create a quotation or invoice</h2><p>All lines are service charges; this form never reduces inventory.</p></div><button className="icon-button" onClick={()=>setShowCreate(false)} aria-label="Close">×</button></div>
+    <div className="modal-heading"><div><span className="eyebrow">QUICK BILLING · NO INVENTORY REQUIRED</span><h2>Create a quick bill or quotation</h2><p>Enter items manually. Nothing is selected from stock, and inventory quantities or carat weights are not changed.</p></div><button className="icon-button" onClick={()=>setShowCreate(false)} aria-label="Close">×</button></div>
     <form className="item-form" onSubmit={createDocument}>
      <div className="form-grid">
-      <label>Document type<select value={documentType} onChange={event=>{const value=event.target.value;setDocumentType(value);setDocumentNumber(number(value==="quotation"?"QT":"SVC"));}}><option value="invoice">Service invoice</option><option value="quotation">Quotation</option></select></label>
+      <label>Document type<select value={documentType} onChange={event=>{const value=event.target.value;setDocumentType(value);setDocumentNumber(number(value==="quotation"?"QT":"SVC"));if(value==="quotation")setAmountReceived("0");}}><option value="invoice">Quick bill / invoice (no stock)</option><option value="quotation">Quotation</option></select></label>
       <label>Document number<input required value={documentNumber} onChange={event=>setDocumentNumber(event.target.value)}/></label>
       <label>Customer *<select required value={customerId} onChange={event=>{setCustomerId(event.target.value);setCustomerOrderId("");}}><option value="">Choose a customer</option>{contacts.filter(contact=>["customer","other"].includes(contact.contactType)).map(contact=><option key={contact.id} value={contact.id}>{contact.name}{contact.company?" · "+contact.company:""}</option>)}</select></label>
       <div className="full-field customer-add-toggle"><button type="button" className="secondary-button" onClick={()=>setShowCustomerAdd(value=>!value)}><Plus size={14}/> {showCustomerAdd?"Close new customer form":"Add a new customer"}</button></div>
@@ -314,7 +329,7 @@ export function BillingWorkspace(){
        setContacts(current=>[customer,...current.filter(contact=>contact.id!==customer.id)]);
        setCustomerId(customer.id);setCustomerOrderId("");setShowCustomerAdd(false);
       }}/></div>}
-      <label>Link to service order<select value={customerOrderId} onChange={event=>chooseOrder(event.target.value)}><option value="">No order linked</option>{linkedOrders.map(order=><option key={order.id} value={order.id}>{order.orderNumber} · {order.title}</option>)}</select></label>
+      <label>Link to service order (optional)<select value={customerOrderId} onChange={event=>chooseOrder(event.target.value)}><option value="">No order linked</option>{linkedOrders.map(order=><option key={order.id} value={order.id}>{order.orderNumber} · {order.title}</option>)}</select></label>
       <label>Issue date<input type="date" required value={issueDate} onChange={event=>setIssueDate(event.target.value)}/></label>
       <label>Due date<input type="date" min={issueDate} value={dueDate} onChange={event=>setDueDate(event.target.value)}/></label>
       <label>Currency<select value={currency} onChange={event=>{const next=event.target.value;setCurrency(next);if(next==="LKR")setFx("1");}}>{["LKR","USD","EUR","GBP","AED"].map(value=><option key={value}>{value}</option>)}</select></label>
@@ -323,34 +338,46 @@ export function BillingWorkspace(){
       <label>Tax rate (%)<input type="number" min="0" max="100" step="0.001" value={taxRate} onChange={event=>setTaxRate(event.target.value)}/><small>Use only the rate applicable to your business.</small></label>
       <label className="full-field">Payment terms<input value={terms} onChange={event=>setTerms(event.target.value)} placeholder="e.g. 50% deposit, balance on collection"/></label>
       <label className="full-field">Internal / document notes<textarea rows={2} value={notes} onChange={event=>setNotes(event.target.value)}/></label>
+      {documentType==="invoice"&&<>
+       <label>Amount received now<input type="number" min="0" max={maxAmountReceived} step="0.01" value={amountReceived} onChange={event=>setAmountReceived(event.target.value)}/><small>Enter 0 for payment later. A receipt and Cashbook entry are created for any amount received.</small></label>
+       <label>Payment method<select value={paymentMethod} onChange={event=>setPaymentMethod(event.target.value)}><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label>
+       <label>Payment reference<input value={paymentReference} onChange={event=>setPaymentReference(event.target.value)} placeholder="Optional transaction reference"/></label>
+       {carriedDeposit>0&&<div className="full-field billing-opening-note">Existing service-order deposit carried forward: <strong>{fmt(carriedDeposit,currency)}</strong>. Do not enter it again as money received.</div>}
+      </>}
      </div>
-     <div className="billing-lines-heading"><div><h3>Charges</h3><p>Use a line for each service, labour charge or agreed expense.</p></div><button type="button" className="secondary-button" onClick={()=>setLines(current=>[...current,freshLine()])}><Plus size={14}/> Add line</button></div>
+     <div className="billing-lines-heading"><div><h3>Bill items / charges</h3><p>Type each item or service manually. No stock selection is required.</p></div><button type="button" className="secondary-button" onClick={()=>setLines(current=>[...current,freshLine()])}><Plus size={14}/> Add line</button></div>
      <div className="billing-line-list">{lines.map((line,index)=><article className="billing-line-card" key={index}>
       <div className="billing-line-card-head"><strong>Charge {index+1} · {fmt((Number(line.quantity)||0)*(Number(line.unitPrice)||0),currency)}</strong>{lines.length>1&&<button type="button" className="commerce-remove" onClick={()=>setLines(current=>current.filter((_,i)=>i!==index))}>Remove</button>}</div>
       <div className="billing-line-fields">
-       <label>Type<select value={line.lineType} onChange={event=>setLine(index,{lineType:event.target.value})}><option value="service">Service</option><option value="gem">Gem-related charge</option><option value="other">Other</option></select></label>
-       <label className="billing-line-description">Description<input required value={line.description} onChange={event=>setLine(index,{description:event.target.value})} placeholder="e.g. Sapphire cutting and polishing"/></label>
+       <label>Category<select value={line.lineType} onChange={event=>setLine(index,{lineType:event.target.value})}><option value="other">Non-stock item / goods</option><option value="service">Service</option><option value="gem">Gem-related charge</option></select></label>
+        <label className="billing-line-description">Description<input required value={line.description} onChange={event=>setLine(index,{description:event.target.value})} placeholder="e.g. Gem appraisal, jewellery repair or non-stock item"/></label>
        <label>Quantity<input type="number" min="0.001" step="0.001" required value={line.quantity} onChange={event=>setLine(index,{quantity:event.target.value})}/></label>
        <label>Unit<input required value={line.unit} onChange={event=>setLine(index,{unit:event.target.value})} placeholder="service / hours / pcs"/></label>
-       <label>Unit price<input type="number" min="0" step="0.01" required value={line.unitPrice} onChange={event=>setLine(index,{unitPrice:event.target.value})}/></label>
+       <label>Rate / unit price<input type="number" min="0" step="0.01" required value={line.unitPrice} onChange={event=>setLine(index,{unitPrice:event.target.value})}/></label>
       </div>
       <label className="billing-line-notes">Line note<input value={line.notes} onChange={event=>setLine(index,{notes:event.target.value})}/></label>
      </article>)}</div>
      <div className="billing-total-preview">
-      <div><span>Subtotal</span><strong>{fmt(subtotal,currency)}</strong></div>
-      <div><span>Discount</span><strong>− {fmt(discountValue,currency)}</strong></div>
-      <div><span>Tax ({Number(taxRate)||0}%)</span><strong>{fmt(taxAmount,currency)}</strong></div>
-      <div className="billing-grand-total"><span>Document total</span><strong>{fmt(total,currency)}</strong></div>
-     </div>
+       <div><span>Subtotal</span><strong>{fmt(subtotal,currency)}</strong></div>
+       <div><span>Discount</span><strong>− {fmt(discountValue,currency)}</strong></div>
+       <div><span>Tax ({Number(taxRate)||0}%)</span><strong>{fmt(taxAmount,currency)}</strong></div>
+       <div className="billing-grand-total"><span>Bill total</span><strong>{fmt(total,currency)}</strong></div>
+       {documentType==="invoice"&&<>
+        {carriedDeposit>0&&<div><span>Existing deposit</span><strong>{fmt(carriedDeposit,currency)}</strong></div>}
+        <div><span>Received now</span><strong>{fmt(amountReceivedValue,currency)}</strong></div>
+        <div><span>Balance due after issue</span><strong>{fmt(balanceAfterIssue,currency)}</strong></div>
+       </>}
+      </div>
+      {paymentTooLarge&&<div className="form-error">Amount received cannot exceed the remaining invoice balance.</div>}
      {error&&<div className="form-error">{error}</div>}
-     <div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setShowCreate(false)}>Cancel</button><button className="primary-button" disabled={saving||!customerId||lines.some(line=>!line.description.trim()||Number(line.quantity)<=0||Number(line.unitPrice)<0)}>{saving?"Saving…":documentType==="quotation"?"Create quotation":"Issue service invoice"}</button></div>
+     <div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setShowCreate(false)}>Cancel</button><button className="primary-button" disabled={saving||!customerId||paymentTooLarge||lines.some(line=>!line.description.trim()||Number(line.quantity)<=0||Number(line.unitPrice)<0)}>{saving?"Saving…":documentType==="quotation"?"Create quotation":"Issue quick bill"}</button></div>
     </form>
    </section>
   </div>}
 
   {selected&&<div className="modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget){setSelectedId("");setSelectedReceipt(null);}}}>
    <section className="item-modal billing-detail-modal" role="dialog" aria-modal="true">
-    <div className="modal-heading"><div><span className="eyebrow">{selectedReceipt?"PAYMENT RECEIPT":selected.documentType==="quotation"?"CUSTOMER QUOTATION":selected.source==="sale"?"PRODUCT INVOICE":"SERVICE INVOICE"}</span><h2>{selectedReceipt?selectedReceipt.receiptNumber:selected.documentNumber}</h2><p>{selected.customerName}{selected.orderNumber?" · "+selected.orderNumber:""} · {selectedReceipt?selectedReceipt.paidAt:selected.issueDate}</p></div><button className="icon-button" onClick={()=>{setSelectedReceipt(null);setSelectedId("");}} aria-label="Close">×</button></div>
+    <div className="modal-heading"><div><span className="eyebrow">{selectedReceipt?"PAYMENT RECEIPT":selected.documentType==="quotation"?"CUSTOMER QUOTATION":selected.source==="sale"?"PRODUCT INVOICE":"MANUAL INVOICE · NO STOCK"}</span><h2>{selectedReceipt?selectedReceipt.receiptNumber:selected.documentNumber}</h2><p>{selected.customerName}{selected.orderNumber?" · "+selected.orderNumber:""} · {selectedReceipt?selectedReceipt.paidAt:selected.issueDate}</p></div><button className="icon-button" onClick={()=>{setSelectedReceipt(null);setSelectedId("");}} aria-label="Close">×</button></div>
     <div className="billing-detail-actions">
      {selectedReceipt?<><button className="secondary-button" onClick={()=>setSelectedReceipt(null)}><ArrowLeft size={14}/> Back to invoice</button><button className="secondary-button" onClick={()=>window.print()}><Printer size={15}/> Print / Save PDF</button></>:<>
       <button className="secondary-button" onClick={()=>{setSelectedReceipt(null);window.print();}}><Printer size={15}/> Print / Save PDF</button>
@@ -372,10 +399,11 @@ export function BillingWorkspace(){
       {selectedReceipt.notes&&<p className="billing-paper-notes">{selectedReceipt.notes}</p>}
       <footer><span>Received by {profile?.businessName||"Gemhouse"} · Please retain this receipt for your records.</span>{profile?.invoiceFooter&&<p>{profile.invoiceFooter}</p>}</footer>
      </div>:<div className="billing-document-paper">
-      <div className="billing-paper-brand"><span className="billing-paper-mark">{(profile?.businessName||"G").slice(0,1).toUpperCase()}</span><div><strong>{profile?.businessName||"GEMHOUSE"}</strong><small>{profile?.registeredName||"GEM & JEWELLERY"}</small>{profile?.address&&<small className="billing-seller-details">{profile.address}</small>}{(profile?.phone||profile?.email)&&<small className="billing-seller-details">{[profile.phone,profile.email].filter(Boolean).join(" · ")}</small>}</div><span className="billing-paper-kind">{selected.documentType==="quotation"?"QUOTATION":selected.source==="sale"?"PRODUCT INVOICE":"SERVICE INVOICE"}</span></div>
+      <div className="billing-paper-brand"><span className="billing-paper-mark">{(profile?.businessName||"G").slice(0,1).toUpperCase()}</span><div><strong>{profile?.businessName||"GEMHOUSE"}</strong><small>{profile?.registeredName||"GEM & JEWELLERY"}</small>{profile?.address&&<small className="billing-seller-details">{profile.address}</small>}{(profile?.phone||profile?.email)&&<small className="billing-seller-details">{[profile.phone,profile.email].filter(Boolean).join(" · ")}</small>}</div><span className="billing-paper-kind">{selected.documentType==="quotation"?"QUOTATION":selected.source==="sale"?"PRODUCT INVOICE":"QUICK BILL"}</span></div>
       <div className="billing-paper-meta"><div><span>DOCUMENT NUMBER</span><strong>{selected.documentNumber}</strong><span>ISSUE DATE</span><strong>{selected.issueDate}</strong><span>DUE DATE</span><strong>{selected.dueDate||"On agreement"}</strong></div><div><span>BILL TO</span><strong>{selected.customerName}</strong>{selected.customerCompany&&<strong>{selected.customerCompany}</strong>}{selected.customerAddress&&<span>{selected.customerAddress}</span>}{selected.customerEmail&&<span>{selected.customerEmail}</span>}{selected.customerPhone&&<span>{selected.customerPhone}</span>}</div></div>
       {selected.orderNumber&&<div className="billing-paper-order"><span>SERVICE ORDER</span><strong>{selected.orderNumber} · {selected.orderTitle}</strong></div>}
       {selected.source==="sale"&&<div className="billing-paper-order"><span>SALE INVOICE</span><strong>Goods supplied and stock recorded against this invoice</strong></div>}
+       {selected.source==="service"&&<div className="billing-paper-order"><span>MANUAL BILL</span><strong>Manually entered goods or services · No inventory items were deducted</strong></div>}
       <table className="billing-paper-table"><thead><tr><th>DESCRIPTION</th><th>QTY</th><th>UNIT</th><th>UNIT PRICE</th><th>AMOUNT</th></tr></thead><tbody>
        {selected.lines.map(line=><tr key={line.id}><td><strong>{line.description}</strong>{line.notes&&<small>{line.notes}</small>}</td><td>{Number(line.quantity).toLocaleString("en-LK",{maximumFractionDigits:3})}</td><td>{line.unit}</td><td>{fmt(line.unitPrice,selected.currency)}</td><td>{fmt(line.lineTotal,selected.currency)}</td></tr>)}
       </tbody></table>

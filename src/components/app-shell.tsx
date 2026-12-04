@@ -1,19 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
   ArrowDownLeft,
   ArrowUpRight,
+  Award,
   BarChart3,
   Boxes,
   ChevronDown,
   ClipboardList,
   FileText,
   Gem,
-  LayoutDashboard,
+  Lock,
   LogOut,
   MapPin,
   Menu,
@@ -25,56 +26,54 @@ import {
 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 
+const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
+const LAST_ACTIVITY_KEY = "gemhouse_last_activity_at";
+
 const navGroups = [
   {
-    title: "WORKSPACE",
+    title: "INVENTORY",
     links: [
-      { label: "Overview & Inventory", href: "/", icon: LayoutDashboard },
-    ],
-  },
-  {
-    title: "GEMOLOGY",
-    links: [
-      { label: "Gemology notebook", href: "/gemology", icon: Sparkles },
-      { label: "Gem certificates", href: "/certificates", icon: FileText },
-    ],
-  },
-  {
-    title: "BUSINESS",
-    links: [
-      { label: "Contacts & Ledgers", href: "/contacts", icon: Users },
-      { label: "Orders & services", href: "/orders", icon: ClipboardList },
-      { label: "Billing & invoices", href: "/billing", icon: FileText },
-      { label: "Purchases", href: "/purchases", icon: ArrowDownLeft },
-      { label: "Sales", href: "/sales", icon: ArrowUpRight },
-      { label: "Cashbook", href: "/cashbook", icon: Wallet },
-    ],
-  },
-  {
-    title: "STOCK CONTROL",
-    links: [
+      { label: "Stock & Jewellery", href: "/", icon: Boxes },
       { label: "Locations", href: "/locations", icon: MapPin },
       { label: "Stock movements", href: "/stock-movements", icon: Activity },
     ],
   },
   {
-    title: "INSIGHTS",
+    title: "GEMOLOGY",
+    links: [
+      { label: "Gem certificates", href: "/certificates", icon: Award },
+      { label: "Gemology notebook", href: "/gemology", icon: Sparkles },
+    ],
+  },
+  {
+    title: "SALES & BILLING",
+    links: [
+      { label: "Product sales", href: "/sales", icon: ArrowUpRight },
+      { label: "Invoices & Quotes", href: "/billing", icon: FileText },
+      { label: "Job orders", href: "/orders", icon: ClipboardList },
+      { label: "Purchases", href: "/purchases", icon: ArrowDownLeft },
+      { label: "Cashbook", href: "/cashbook", icon: Wallet },
+      { label: "Contacts & Ledgers", href: "/contacts", icon: Users },
+    ],
+  },
+  {
+    title: "REPORTS & LOGS",
     links: [
       { label: "Reports", href: "/reports", icon: BarChart3 },
-      { label: "Activity log", href: "/activity", icon: Boxes },
+      { label: "Activity log", href: "/activity", icon: ClipboardList },
     ],
   },
 ];
 
 function pageTitle(pathname: string): string {
-  if (pathname === "/") return "Overview & Inventory";
-  if (pathname.startsWith("/inventory/")) return "Gem Dossier";
+  if (pathname === "/") return "Stock & Jewellery";
+  if (pathname.startsWith("/inventory/")) return "Item Dossier";
   if (pathname.startsWith("/contacts/")) return "Contact Ledger";
   if (pathname === "/contacts") return "Contacts & Ledgers";
-  if (pathname === "/orders") return "Orders & services";
-  if (pathname === "/billing") return "Billing & invoices";
+  if (pathname === "/orders") return "Job orders";
+  if (pathname === "/billing") return "Invoices & Quotes";
   if (pathname === "/purchases") return "Purchases";
-  if (pathname === "/sales") return "Sales";
+  if (pathname === "/sales") return "Product sales";
   if (pathname === "/cashbook") return "Cashbook";
   if (pathname === "/locations") return "Locations";
   if (pathname === "/stock-movements") return "Stock movements";
@@ -90,8 +89,70 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [mobileNav, setMobileNav] = useState(false);
   const { data: session, isPending } = authClient.useSession();
+  const lockingRef = useRef(false);
 
   const isPublicRoute = pathname === "/sign-in" || pathname.startsWith("/track/") || pathname.startsWith("/verify/");
+
+  useEffect(() => {
+    if (isPublicRoute || isPending || !session?.user) return;
+
+    lockingRef.current = false;
+    const now = Date.now();
+    try {
+      localStorage.setItem(LAST_ACTIVITY_KEY, String(now));
+    } catch {
+      // ignore storage errors
+    }
+
+    let lastWrite = now;
+    const markActivity = () => {
+      const ts = Date.now();
+      if (ts - lastWrite < 5000) return;
+      lastWrite = ts;
+      try {
+        localStorage.setItem(LAST_ACTIVITY_KEY, String(ts));
+      } catch {
+        // ignore storage errors
+      }
+    };
+
+    const lockWorkspace = async () => {
+      if (lockingRef.current) return;
+      lockingRef.current = true;
+      try {
+        await authClient.signOut();
+      } catch {
+        // proceed to sign-in lock screen even if signOut request fails
+      }
+      window.location.assign("/sign-in?reason=idle");
+    };
+
+    const checkIdle = () => {
+      try {
+        const stored = Number(localStorage.getItem(LAST_ACTIVITY_KEY) || "0");
+        if (stored > 0 && Date.now() - stored >= IDLE_TIMEOUT_MS) {
+          void lockWorkspace();
+        }
+      } catch {
+        // ignore
+      }
+    };
+
+    const events = ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "click"] as const;
+    events.forEach((ev) => window.addEventListener(ev, markActivity, { passive: true }));
+    window.addEventListener("focus", checkIdle);
+    document.addEventListener("visibilitychange", checkIdle);
+
+    const timer = window.setInterval(checkIdle, 10000);
+
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, markActivity));
+      window.removeEventListener("focus", checkIdle);
+      document.removeEventListener("visibilitychange", checkIdle);
+      window.clearInterval(timer);
+    };
+  }, [isPublicRoute, isPending, session?.user]);
+
   if (isPublicRoute || isPending || !session?.user) {
     return <>{children}</>;
   }
@@ -106,7 +167,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className={"sidebar " + (mobileNav ? "sidebar-open" : "")}>
         <div className="sidebar-brand">
           <span className="brand-mark"><Gem size={21} /></span>
-          <span><strong>GEMHOUSE</strong><small>INVENTORY MANAGEMENT</small></span>
+          <span><strong>GEMHOUSE</strong><small>INVENTORY &amp; BILLING</small></span>
           <button className="icon-button mobile-close" onClick={() => setMobileNav(false)} aria-label="Close navigation">
             <X size={18} />
           </button>
@@ -131,7 +192,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className={"nav-link " + (isActive(item.href) ? "active" : "")}
                     onClick={() => setMobileNav(false)}
                   >
-                    <Icon size={17} />
+                    <Icon size={16} />
                     <span>{item.label}</span>
                   </Link>
                 );
@@ -146,7 +207,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className={"nav-link " + (isActive("/settings") ? "active" : "")}
             onClick={() => setMobileNav(false)}
           >
-            <Settings size={17} />
+            <Settings size={16} />
             <span>Business settings</span>
           </Link>
           <div className="sidebar-user">
@@ -157,7 +218,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
             <button
               className="icon-button signout-button"
-              aria-label="Sign out"
+              aria-label="Lock & sign out"
+              title="Lock & sign out"
               onClick={() => authClient.signOut().then(() => window.location.assign("/sign-in"))}
             >
               <LogOut size={16} />
@@ -181,7 +243,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="topbar-actions">
-            <span className="system-status"><span /> Live workspace</span>
+            <span className="system-status" title="Workspace automatically locks after 5 minutes of inactivity">
+              <Lock size={11} style={{ color: "#6b1d2f" }} /> Auto-lock 5m
+            </span>
             <Link href="/settings" className="topbar-help">
               <Settings size={16} /> Business settings
             </Link>

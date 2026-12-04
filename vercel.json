@@ -4,5 +4,11 @@
     "deploymentEnabled": {
       "feature/**": false
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/daily-report",
+      "schedule": "30 12 * * *"
+    }
+  ]
 }

@@ -1,7 +1,7 @@
 "use client";
 import {ReactNode,useEffect,useState} from "react";
 import Link from "next/link";
-import {ArrowLeft,ArrowRight,BarChart3,Boxes,CalendarDays,ChartNoAxesCombined,Coins,RefreshCw,ShieldCheck,TrendingUp} from "lucide-react";
+import {ArrowLeft,ArrowRight,BarChart3,Boxes,CalendarDays,ChartNoAxesCombined,Coins,FileDown,Mail,RefreshCw,ShieldCheck,TrendingUp} from "lucide-react";
 
 type Metrics={activeItemCount:number;totalPieces:number;totalWeightCt:number;stockValueLkr:number;salesValueLkr:number;serviceInvoiceValueLkr:number;purchasesValueLkr:number;grossProfitLkr:number;productReceivablesLkr:number;serviceReceivablesLkr:number;receivablesLkr:number;payablesLkr:number;cashIncomeLkr:number;cashExpenseLkr:number;netCashLkr:number;thirdPartyItemCount:number;averageProcessingYield:number;processingJobCount:number};
 type Payload={metrics:Metrics;inventoryByType:{type:string;count:number}[];ownership:{type:string;count:number}[];monthly:{month:string;salesLkr:number;serviceInvoicesLkr:number;purchasesLkr:number;cashInLkr:number;cashOutLkr:number;netCashLkr:number}[];recentItems:{id:string;sku:string;name:string;itemType:string;weightCt:string|null;status:string;ownershipType:string}[];recentSales:{invoiceNumber:string;soldAt:string;total:string;currency:string}[];recentPurchases:{purchaseNumber:string;purchasedAt:string;total:string;currency:string}[]};
@@ -12,6 +12,17 @@ function Metric({label,value,icon,sub}:{label:string;value:string;icon:ReactNode
 
 export function ReportsWorkspace(){
  const [data,setData]=useState<Payload|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState("");
+ const [emailNotice,setEmailNotice]=useState(""),[sendingEmail,setSendingEmail]=useState(false);
+ async function sendDailyEmail(){
+  setSendingEmail(true);setEmailNotice("");setError("");
+  try{
+   const r=await fetch("/api/reports/daily-pdf",{method:"POST"});
+   const b=await r.json();
+   if(!r.ok)throw new Error(b.message||b.error||"Unable to send daily PDF email.");
+   setEmailNotice(`Daily PDF report sent to ${b.to}.`);
+  }catch(e){setError(e instanceof Error?e.message:"Unable to send daily PDF email.");}
+  finally{setSendingEmail(false);}
+ }
  async function refresh(){setLoading(true);setError("");try{const r=await fetch("/api/reports/overview",{cache:"no-store"});const b=await r.json();if(!r.ok)throw new Error(b.error||"Unable to load reports.");setData(b);}catch(e){setError(e instanceof Error?e.message:"Unable to load reports.");}finally{setLoading(false);}}
  useEffect(()=>{void refresh();},[]);
  if(loading)return <main className="reports-page"><div className="table-state">Preparing your business overview…</div></main>;
@@ -20,7 +31,8 @@ export function ReportsWorkspace(){
  const peak=Math.max(1,...data.monthly.flatMap(x=>[x.salesLkr,x.serviceInvoicesLkr,x.purchasesLkr]));
  return <main className="reports-page">
   <div className="commerce-top"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Gemhouse overview</Link><span><ShieldCheck size={14}/> Owner financial overview</span></div>
-  <header className="commerce-heading"><div className="commerce-icon"><ChartNoAxesCombined size={23}/></div><div><span className="eyebrow">BUSINESS INTELLIGENCE</span><h1>Reports & overview</h1><p>Inventory position, cash performance, outstanding balances and processing results.</p></div><div className="reports-header-actions"><a className="secondary-button" href="/api/exports/inventory">Inventory CSV</a><button className="secondary-button" onClick={()=>window.location.assign("/api/exports/backup")}>Download full backup</button><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button></div></header>
+  <header className="commerce-heading"><div className="commerce-icon"><ChartNoAxesCombined size={23}/></div><div><span className="eyebrow">BUSINESS INTELLIGENCE</span><h1>Reports & overview</h1><p>Inventory position, cash performance, outstanding balances and processing results.</p></div><div className="reports-header-actions"><a className="secondary-button" href="/api/reports/daily-pdf"><FileDown size={15}/> Daily PDF</a><button className="secondary-button" disabled={sendingEmail} onClick={()=>void sendDailyEmail()}><Mail size={15}/> {sendingEmail?"Sending…":"Email PDF now"}</button><a className="secondary-button" href="/api/exports/inventory">Inventory CSV</a><button className="secondary-button" onClick={()=>window.location.assign("/api/exports/backup")}>Download full backup</button><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button></div></header>
+  {emailNotice&&<div className="dossier-notice"><ShieldCheck size={15}/>{emailNotice}</div>}
   <div className="report-section-title"><h2>Inventory position</h2><span>Current active records</span></div>
   <div className="report-metrics-grid">
    <Metric label="ACTIVE STOCK RECORDS" value={m.activeItemCount.toLocaleString("en-LK")} icon={<Boxes size={17}/>} sub={m.totalPieces+" pieces / units"}/>

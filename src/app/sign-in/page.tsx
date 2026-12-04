@@ -7,8 +7,11 @@ type Setup={ready:boolean;databaseConfigured:boolean;authConfigured:boolean;owne
 export default function SignInPage(){
   const [setup,setSetup]=useState<Setup|null>(null);
   const [name,setName]=useState(""); const [email,setEmail]=useState(""); const [password,setPassword]=useState("");const [setupKey,setSetupKey]=useState("");
-  const [error,setError]=useState(""); const [busy,setBusy]=useState(false);
-  useEffect(()=>{fetch("/api/setup/status").then(r=>r.json()).then(setSetup).catch(()=>setSetup({ready:false,databaseConfigured:false,authConfigured:false,ownerCreated:false}));},[]);
+  const [error,setError]=useState(""); const [busy,setBusy]=useState(false); const [idleLocked,setIdleLocked]=useState(false);
+  useEffect(()=>{
+    if(new URLSearchParams(window.location.search).get("reason")==="idle") setIdleLocked(true);
+    fetch("/api/setup/status").then(r=>r.json()).then(setSetup).catch(()=>setSetup({ready:false,databaseConfigured:false,authConfigured:false,ownerCreated:false}));
+  },[]);
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setBusy(true);setError("");
     try{
@@ -31,6 +34,7 @@ export default function SignInPage(){
     <section className="auth-panel">
       <a className="brand-lockup" href="/"><span className="brand-mark"><Gem size={23}/></span><span><strong>GEMHOUSE</strong><small>INVENTORY MANAGEMENT</small></span></a>
       <div className="auth-copy"><span className="eyebrow">YOUR PRIVATE WORKSPACE</span><h1>{setup?.ownerCreated?"Welcome back.":"Set up your workspace."}</h1><p>{setup?.ownerCreated?"Sign in to manage your gemstone and jewellery inventory.":"Create the single owner account to begin managing your stock in one place."}</p></div>
+      {idleLocked&&<div className="setup-message setup-warning" style={{marginTop:16,marginBottom:0}}><ShieldCheck size={19}/><div><strong>Workspace locked for security</strong><p>Your session was locked after 5 minutes of inactivity. Sign in again to unlock.</p></div></div>}
       {setup===null?<div className="setup-message">Checking workspace configuration…</div>:!ready?
         <div className="setup-message setup-warning"><ShieldCheck size={21}/><div><strong>Workspace setup is not complete</strong><p>{setup.databaseReachable===false?"The database could not be reached. Check DATABASE_URL and apply the database migration.":!setup.databaseConfigured?"Connect Neon PostgreSQL to the Gemhouse Vercel project.":!setup.authConfigured?"Add BETTER_AUTH_SECRET to the Gemhouse project environment variables.":"The workspace is not ready yet."}</p><span>Refresh this page after correcting the configuration.</span></div></div>
         :setupBlocked?

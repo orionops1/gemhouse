@@ -18,12 +18,12 @@ export default function SignInPage(){
       if(setup?.ownerCreated) {
         const result=await authClient.signIn.email({email,password});
         if(result.error) setError(result.error.message||"Unable to sign in. Check your details and try again.");
-        else window.location.assign("/");
+        else { try{localStorage.setItem("gemhouse_last_activity_at",String(Date.now()));}catch{} window.location.assign("/"); }
       } else {
         const response=await fetch("/api/auth/sign-up/email",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,email,password,setupKey})});
         const result=await response.json().catch(()=>({}));
         if(!response.ok) setError(result.message||"Unable to create the owner account. Check the setup key and try again.");
-        else window.location.assign("/");
+        else { try{localStorage.setItem("gemhouse_last_activity_at",String(Date.now()));}catch{} window.location.assign("/"); }
       }
     }catch{setError("The request could not be completed. Please try again.");}
     finally{setBusy(false);}

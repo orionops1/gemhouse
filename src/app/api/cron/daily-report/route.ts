@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { getDb } from "@/lib/db";
 import { user } from "@/lib/db/schema";
 import { generateDailyReportPdf, sendDailyReportEmail } from "@/lib/reports/daily-pdf";
@@ -7,11 +8,16 @@ export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET?.trim();
-  if (secret) {
-    const auth = request.headers.get("authorization");
-    if (auth !== `Bearer ${secret}`) {
-      return Response.json({ error: "unauthorized" }, { status: 401 });
-    }
+  if (!secret) {
+    return Response.json({ error: "cron_secret_not_configured" }, { status: 503 });
+  }
+
+  const auth = request.headers.get("authorization") || "";
+  const expected = `Bearer ${secret}`;
+  const a = Buffer.from(auth);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    return Response.json({ error: "unauthorized" }, { status: 401 });
   }
 
   try {

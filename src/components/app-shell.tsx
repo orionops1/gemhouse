@@ -92,6 +92,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     lockingRef.current = false;
     const now = Date.now();
     try {
+      const prev = Number(localStorage.getItem(LAST_ACTIVITY_KEY) || "0");
+      if (prev > 0 && now - prev >= IDLE_TIMEOUT_MS) {
+        lockingRef.current = true;
+        void authClient.signOut().catch(() => {}).finally(() => window.location.assign("/sign-in?reason=idle"));
+        return;
+      }
       localStorage.setItem(LAST_ACTIVITY_KEY, String(now));
     } catch {
       // ignore storage errors

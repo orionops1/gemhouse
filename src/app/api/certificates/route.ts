@@ -156,8 +156,8 @@ export async function POST(request: Request) {
     }
     const v = parsed.data;
 
-    let photoBlobPath = v.photoBlobPath ?? null;
-    let photoMimeType = v.photoMimeType ?? null;
+    let photoBlobPath = v.photoBlobPath && v.photoBlobPath.startsWith(`gemhouse/${owner.id}/`) ? v.photoBlobPath : null;
+    let photoMimeType = photoBlobPath ? (v.photoMimeType ?? null) : null;
 
     if (uploadedFile) {
       if (uploadedFile.size > maxBytes) return Response.json({ error: "file_too_large", maxBytes }, { status: 413 });

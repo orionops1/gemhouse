@@ -163,6 +163,7 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
           customer_owned_item_cannot_be_sold:"Customer-owned stock cannot be sold as your own inventory.",non_business_item_cannot_be_sold:"Only business-owned stock can be sold. Customer and consignment stones are kept separate.",
           payment_exceeds_total:"Payment received cannot exceed the document total.",discount_exceeds_subtotal:"The discount cannot exceed the subtotal.",
           sale_item_not_available:"This item is not currently available for sale.",
+          stone_is_mounted_in_jewellery:"This gemstone is currently mounted in a jewellery item. Unmount it from the jewellery dossier before selling it separately.",
           gemstone_quantity_must_be_one:"An individual gemstone must be sold as one specimen. Use its own inventory record."
         };
         throw new Error(messages[body.error]||body.error||"Unable to save document.");

@@ -41,7 +41,7 @@ The previous sale and purchase void endpoints created Cashbook entries equal to 
 
 The revised void behavior reverses the document/stock state but does not create an assumed refund. The payment history remains visible for review. Record a customer refund as a Cashbook expense only when the money is actually paid; record a supplier refund as Cashbook income only when the money is actually received. Keep the original document reference in that entry.
 
-The current void action remains a full stock reversal and requires the goods to be physically returned. It is not a substitute for partial returns, exchanges, supplier credit notes, customer credit notes or refund settlement workflows.
+The current void action remains a full stock reversal and requires the goods to be physically returned. It now refuses to reverse an item when later stock movements exist after the original sale/purchase movement, rather than silently adding stock back into a later custody/cost history. It is not a substitute for partial returns, exchanges, supplier credit notes, customer credit notes or refund settlement workflows.
 
 ### 2. Jewellery component gemstone custody
 
@@ -66,7 +66,7 @@ The product-sales API now rejects a linked loose gemstone if it is still mounted
 ### Priority 0: Protect stock and transaction history
 
 1. Implement dedicated customer returns and supplier returns, supporting partial quantities and parcel carat weights, physical inspection, restock/quarantine/scrap decisions, credit notes and separately recorded refunds.
-2. Guard sale voids against later movements or reuse of the same stock. A cancellation must not silently restore an item that has since been sold, processed or adjusted.
+2. Expand the new later-movement guard into explicit return/correction workflows. Current sale/purchase voids now refuse reversal when stock history has advanced after the original movement; partial returns, adjustments and supplier/customer credits still need dedicated records.
 3. Correct purchase-void cost basis. Purchases currently update a weighted-average cost, but voiding a purchase reverses quantity without a complete prior-cost snapshot. Add the necessary acquisition-cost layers or snapshots before relying on purchase reversal for historical margin accuracy.
 4. Build proper jewellery assembly and disassembly with exact component identity, custody state, component-cost allocation, finished-item cost roll-up, rework, sale, return and audit history.
 5. Add automated business-rule tests for concurrent sales, parcel partial sales, purchase cost, order deposits, receipts, voids, mounting/unmounting and returns.

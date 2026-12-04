@@ -158,7 +158,8 @@ export async function POST(request:Request){
    }
    if(order){
     await tx.update(customerOrders).set({
-     quotedAmount:String(total),depositPaid:String(paidAtIssue),
+     quotedAmount:String(total),
+     depositPaid:value.documentType==="invoice"?String(paidAtIssue):order.depositPaid,
      currency:value.currency,updatedAt:new Date()
     }).where(and(eq(customerOrders.id,order.id),eq(customerOrders.userId,owner.id)));
    }

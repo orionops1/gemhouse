@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { ArrowLeft, Award, ExternalLink, Plus, Printer, QrCode, RefreshCw, Search, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowLeft, Award, ExternalLink, Plus, Printer, QrCode, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { businessDate } from "@/lib/dates";
 
 type InventoryItem = {
@@ -256,21 +256,6 @@ export function CertificatesWorkspace() {
     }
   }
 
-  async function deleteCert(cert: Certificate) {
-    if (!window.confirm(`Delete certificate ${cert.certificateNumber}?`)) return;
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/certificates/${cert.id}`, { method: "DELETE" });
-      if (res.ok) {
-        setSelected(null);
-        setNotice(`Certificate ${cert.certificateNumber} deleted.`);
-        await refresh();
-      }
-    } finally {
-      setSaving(false);
-    }
-  }
-
   const businessName = profile?.businessName || "GEMHOUSE";
 
   return (
@@ -433,7 +418,7 @@ export function CertificatesWorkspace() {
               <button type="button" className="secondary-button" disabled={saving} onClick={() => void toggleVerify(selected)}>
                 <QrCode size={14} /> {selected.verifyEnabled ? "Disable QR" : "Enable QR"}
               </button>
-              <button type="button" className="secondary-button" disabled={saving} onClick={() => void deleteCert(selected)}><Trash2 size={14} /></button>
+              <span className="certificate-retention-note">Issued records are retained for audit.</span>
             </div>
 
             <div className="billing-print-sheet cert-print-sheet">

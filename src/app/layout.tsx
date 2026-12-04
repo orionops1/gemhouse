@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { AppShell } from "@/components/app-shell";
 import "./globals.css";
 export const metadata:Metadata={
-  title:"Gemhouse — Inventory Management",
-  description:"A clear, traceable view of your gemstone and jewellery inventory.",
+  title:"Gemhouse — Gem & Jewellery Business",
+  description:"Gem and jewellery inventory, trading, workshop operations and financial management.",
   applicationName:"Gemhouse"
 };
 export default function RootLayout({children}:{children:React.ReactNode}) {

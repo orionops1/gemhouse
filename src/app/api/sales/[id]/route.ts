@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getTransactionalDb } from "@/lib/db/transaction";
 import { auditEvents, inventoryItems, saleLines, sales, stockMovements } from "@/lib/db/schema";
@@ -40,6 +40,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           .for("update")
           .limit(1);
         if (!item) continue;
+        if (["in_processing", "processed", "archived"].includes(item.status)) {
+          throw new Error("sale_stock_has_subsequent_history");
+        }
+        const itemMovements = await tx.select().from(stockMovements)
+          .where(and(eq(stockMovements.userId, owner.id), eq(stockMovements.itemId, item.id)))
+          .orderBy(asc(stockMovements.createdAt));
+        const originalSaleIndex = itemMovements.findIndex(
+          (movement) => movement.movementType === "sale" && movement.reference === sale.invoiceNumber
+        );
+        if (originalSaleIndex < 0 || itemMovements.slice(originalSaleIndex + 1).length > 0) {
+          throw new Error("sale_stock_has_subsequent_history");
+        }
 
         if (item.itemType === "gem_parcel") {
           const restoredWeight = Number((Number(item.weightCt ?? 0) + Number(line.weightCt ?? 0)).toFixed(3));
@@ -121,7 +133,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown_error";
     if (message === "sale_not_found") return Response.json({ error: message }, { status: 404 });
-    if (message === "sale_already_void") return Response.json({ error: message }, { status: 409 });
+    if (message === "sale_already_void" || message === "sale_stock_has_subsequent_history") return Response.json({ error: message }, { status: 409 });
     console.error("Sale void failed:", error);
     return Response.json({ error: "sale_void_failed" }, { status: 500 });
   }

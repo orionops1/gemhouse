@@ -108,14 +108,20 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
   }
   async function voidDocument(doc:Document) {
     const label=isPurchase?(doc.purchaseNumber||"this purchase"):(doc.invoiceNumber||"this sale");
-    if(!window.confirm(`Void ${label}? This will reverse stock movements and any recorded payments in the Cashbook.`))return;
+    const stockCondition=isPurchase
+      ?"Confirm only if the purchased goods are physically being returned to the supplier."
+      :"Confirm only after the sold goods have physically returned to your custody.";
+    const refundCondition=isPurchase
+      ?"No supplier refund is recorded automatically. Record it in Cashbook only when the money is actually received."
+      :"No customer refund is recorded automatically. Record it in Cashbook only when the money is actually paid.";
+    if(!window.confirm(`Void ${label}? ${stockCondition} ${refundCondition}`))return;
     setSaving(true);setError("");setNotice("");
     try {
       const response=await fetch(`/api/${mode}/${doc.id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"void"})});
       const body=await response.json();
       if(!response.ok)throw new Error(body.error==="purchase_stock_already_used"?"Cannot void this purchase because some of its stock has already been sold or adjusted.":body.error||"Unable to void document.");
       setSelectedDocument(null);
-      setNotice(`${label} voided. Stock and Cashbook have been reversed.`);
+      setNotice(`${label} voided and stock reversed. No cash refund was recorded; record any actual refund separately in Cashbook.`);
       await refresh();
     } catch(e) {setError(e instanceof Error?e.message:"Unable to void document.");}
     finally {setSaving(false);}

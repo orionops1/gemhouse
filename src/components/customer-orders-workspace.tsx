@@ -14,15 +14,15 @@ type Order={
  internalNotes:string|null;updates:Update[];
 };
 type LinkData={url:string;expiresAt:string};
-const types:[string,string][]=[["gem_cutting","Gem cutting"],["heat_treatment","Heat treatment"],["jewellery","Jewellery order"],["bespoke_jewellery","Bespoke jewellery"],["repair","Repair"],["resizing","Resizing"],["appraisal","Appraisal / valuation"],["other","Other service"]];
-const statuses:[string,string][]=[["received","Received"],["assessment","Assessment"],["awaiting_approval","Awaiting approval"],["awaiting_payment","Awaiting payment"],["in_progress","In progress"],["with_cutter","With gem cutter"],["heat_treatment","Heat treatment"],["quality_check","Quality check"],["ready_for_collection","Ready for collection"],["dispatched","Dispatched"],["completed","Completed"],["on_hold","On hold"],["cancelled","Cancelled"]];
+const types:[string,string][]=[["gemstone","Gemstone order"],["gemstone_sourcing","Gemstone sourcing"],["gem_cutting","Gem cutting"],["heat_treatment","Heat treatment"],["jewellery","Jewellery order"],["bespoke_jewellery","Bespoke jewellery"],["repair","Repair"],["resizing","Resizing"],["appraisal","Appraisal / valuation"],["other","Other service"]];
+const statuses:[string,string][]=[["received","Received"],["assessment","Assessment"],["sourcing","Sourcing gemstone"],["awaiting_approval","Awaiting approval"],["awaiting_payment","Awaiting payment"],["in_progress","In progress"],["with_cutter","With gem cutter"],["heat_treatment","Heat treatment"],["quality_check","Quality check"],["ready_for_collection","Ready for collection"],["dispatched","Dispatched"],["completed","Completed"],["on_hold","On hold"],["cancelled","Cancelled"]];
 const nice=(v:string)=>v.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
 function normalizeWhatsAppNumber(value:string){const digits=value.replace(/\D/g,"");if(value.trim().startsWith("+"))return digits;if(digits.startsWith("00"))return digits.slice(2);if(digits.startsWith("0"))return "94"+digits.slice(1);if(digits.length===9)return "94"+digits;return digits;}
 const money=(amount:string|null,currency:string)=>amount===null?"Not quoted":new Intl.NumberFormat("en-LK",{style:"currency",currency,maximumFractionDigits:2}).format(Number(amount));
 import {businessDate} from "@/lib/dates";
 const today=()=>businessDate();
-const suggested=()=>"ORD-"+today().replaceAll("-","")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
-const freshForm=()=>({orderNumber:suggested(),contactId:"",itemId:"",orderType:"gem_cutting",title:"",receivedAt:today(),dueDate:"",currency:"LKR",exchangeRateToLkr:"1",quotedAmount:"",depositPaid:"0",paymentMethod:"cash",whatsappConsent:false,internalNotes:""});
+const suggested=()=>"AUTO";
+const freshForm=()=>({orderNumber:suggested(),contactId:"",itemId:"",orderType:"gemstone",title:"",receivedAt:today(),dueDate:"",currency:"LKR",exchangeRateToLkr:"1",quotedAmount:"",depositPaid:"0",paymentMethod:"cash",whatsappConsent:false,internalNotes:""});
 
 export function CustomerOrdersWorkspace(){
  const [orders,setOrders]=useState<Order[]>([]),[contacts,setContacts]=useState<Contact[]>([]),[items,setItems]=useState<Item[]>([]);

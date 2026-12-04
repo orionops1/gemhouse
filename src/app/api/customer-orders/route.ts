@@ -4,15 +4,16 @@ import { getDb } from "@/lib/db";
 import { getTransactionalDb } from "@/lib/db/transaction";
 import { auditEvents, cashEntries, contacts, customerOrderUpdates, customerOrders, inventoryItems } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
+import { isAutoNumber, nextDocumentNumber } from "@/lib/api/sequences";
 import { issueTrackingToken, trackingUrl } from "@/lib/order-tracking";
 import {businessDate} from "@/lib/dates";
 
 export const dynamic="force-dynamic";
-const orderTypes=["gem_cutting","heat_treatment","jewellery","bespoke_jewellery","repair","resizing","appraisal","other"] as const;
+const orderTypes=["gemstone","gemstone_sourcing","gem_cutting","heat_treatment","jewellery","bespoke_jewellery","repair","resizing","appraisal","other"] as const;
 const optionalDate=z.preprocess(v=>v===""||v===null?undefined:v,z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional());
 const optionalAmount=z.preprocess(v=>v===""||v===null?undefined:v,z.coerce.number().finite().min(0).max(100000000000).optional());
 const schema=z.object({
-  orderNumber:z.string().trim().min(2).max(50),contactId:z.string().uuid(),
+  orderNumber:z.string().trim().max(50).optional(),contactId:z.string().uuid(),
   itemId:z.preprocess(v=>v===""||v===null?undefined:v,z.string().uuid().optional()),
   orderType:z.enum(orderTypes),title:z.string().trim().min(3).max(160),
   receivedAt:optionalDate,dueDate:optionalDate,currency:z.enum(["LKR","USD","EUR","GBP","AED"]).default("LKR"),
@@ -75,8 +76,9 @@ export async function POST(request:Request) {
     const token=issueTrackingToken();
     const expiresAt=new Date(now.getTime()+365*24*60*60*1000);
     const order=await getTransactionalDb().transaction(async tx=>{
+      const orderNumber=isAutoNumber(v.orderNumber)?await nextDocumentNumber(tx,owner.id,"ORD"):v.orderNumber!.trim();
       const [created]=await tx.insert(customerOrders).values({
-        userId:owner.id,contactId:v.contactId,itemId:v.itemId??null,orderNumber:v.orderNumber,orderType:v.orderType,title:v.title,
+        userId:owner.id,contactId:v.contactId,itemId:v.itemId??null,orderNumber,orderType:v.orderType,title:v.title,
         status:"received",receivedAt:v.receivedAt||businessDate(now),dueDate:v.dueDate??null,currency:v.currency,
         exchangeRateToLkr:String(v.exchangeRateToLkr),
         quotedAmount:v.quotedAmount===undefined?null:String(v.quotedAmount),depositPaid:String(v.depositPaid),
@@ -97,7 +99,7 @@ export async function POST(request:Request) {
         });
       }
       await tx.insert(auditEvents).values({userId:owner.id,entityType:"customer_order",entityId:created.id,action:"created",
-        details:{orderNumber:v.orderNumber,orderType:v.orderType,customerId:v.contactId,depositPaid:v.depositPaid,currency:v.currency}});
+        details:{orderNumber:created.orderNumber,orderType:v.orderType,customerId:v.contactId,depositPaid:v.depositPaid,currency:v.currency}});
       return created;
     });
     return Response.json({order,trackingUrl:trackingUrl(request,token.token),trackingExpiresAt:expiresAt.toISOString()},{status:201});

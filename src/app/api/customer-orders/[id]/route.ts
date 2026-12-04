@@ -5,12 +5,13 @@ import { auditEvents, customerOrderUpdates, customerOrders } from "@/lib/db/sche
 import { getOwner } from "@/lib/api/owner";
 
 export const dynamic="force-dynamic";
-const statuses=["received","assessment","awaiting_approval","awaiting_payment","in_progress","with_cutter","heat_treatment","quality_check","ready_for_collection","dispatched","completed","on_hold","cancelled"] as const;
+const statuses=["received","assessment","sourcing","awaiting_approval","awaiting_payment","in_progress","with_cutter","heat_treatment","quality_check","ready_for_collection","dispatched","completed","on_hold","cancelled"] as const;
 const opt=(n:number)=>z.preprocess(v=>v===""||v===null?undefined:v,z.string().trim().max(n).optional());
 const schema=z.object({status:z.enum(statuses),message:opt(1200),internalNote:opt(2000),customerVisible:z.boolean().default(true)}).strict();
 const nice=(v:string)=>v.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
 const defaults:Record<string,string>={
  received:"We have received your order.",assessment:"Your item is being assessed.",
+ sourcing:"We are currently sourcing the requested gemstone for your order.",
  awaiting_approval:"We are waiting for your approval before proceeding.",awaiting_payment:"Your order is awaiting the next payment.",
  in_progress:"Work on your order is in progress.",with_cutter:"Your stone is currently with the gem cutter.",
  heat_treatment:"Your stone is undergoing heat-treatment processing.",quality_check:"The work is complete and is undergoing a final quality check.",

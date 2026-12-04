@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getTransactionalDb } from "@/lib/db/transaction";
 import { auditEvents, inventoryItems, purchaseLines, purchases, stockMovements } from "@/lib/db/schema";
@@ -41,6 +41,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           .limit(1);
         if (!item) throw new Error("purchase_stock_already_used");
         if (!["in_stock", "reserved"].includes(item.status)) throw new Error("purchase_stock_already_used");
+        const itemMovements = await tx.select().from(stockMovements)
+          .where(and(eq(stockMovements.userId, owner.id), eq(stockMovements.itemId, item.id)))
+          .orderBy(asc(stockMovements.createdAt));
+        const originalPurchaseIndex = itemMovements.findIndex(
+          (movement) => movement.movementType === "purchase" && movement.reference === purchase.purchaseNumber
+        );
+        if (originalPurchaseIndex < 0 || itemMovements.slice(originalPurchaseIndex + 1).length > 0) {
+          throw new Error("purchase_stock_has_subsequent_history");
+        }
 
         if (item.itemType === "gem_parcel") {
           const currentWeight = Number(item.weightCt ?? 0);
@@ -125,7 +134,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown_error";
     if (message === "purchase_not_found") return Response.json({ error: message }, { status: 404 });
-    if (message === "purchase_already_void" || message === "purchase_stock_already_used") {
+    if (message === "purchase_already_void" || message === "purchase_stock_already_used" || message === "purchase_stock_has_subsequent_history") {
       return Response.json({ error: message }, { status: 409 });
     }
     console.error("Purchase void failed:", error);

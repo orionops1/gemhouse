@@ -126,6 +126,7 @@ export async function GET(request:Request) {
         thirdPartyItemCount:activeItems.filter(item=>item.ownershipType!=="business").length,
         marketValuationLkr,marketValuationLkrCount:lkrMarketValues.length,
         marketValuationNonLkrCount:latestMarketValues.length-lkrMarketValues.length,
+        marketValuationMissingCount:Math.max(0,businessItemIds.size-latestMarketValues.length),
         averageProcessingYield:averageYield,completedProcessingJobCount:yieldRows.length,processingJobCount:jobs.length,processingQueueCount,
         todaySalesLkr,todayServiceInvoicesLkr,todayPurchasesLkr,todayCashInLkr,todayCashOutLkr,
         overdueInvoiceCount,missingCostCount,incompleteGemstoneCount

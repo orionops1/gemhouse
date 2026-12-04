@@ -121,8 +121,10 @@ export function BillingWorkspace(){
   finally{setLoading(false);}
  }
  useEffect(()=>{
-  const search=new URLSearchParams(window.location.search).get("search");
+  const params=new URLSearchParams(window.location.search);
+  const search=params.get("search");
   if(search)setQuery(search);
+  if(params.get("new")==="1"){resetForm();setShowCreate(true);}
   void refresh();
  },[]);
  const selected=documents.find(document=>document.id===selectedId)||null;

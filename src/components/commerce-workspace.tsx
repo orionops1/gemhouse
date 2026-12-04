@@ -73,7 +73,11 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
     } catch(e) {setError(e instanceof Error?e.message:"Unable to load business records.");}
     finally {setLoading(false);}
   }
-  useEffect(()=>{void refresh();},[mode]);
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    if(params.get("new")==="1"){reset();setShowForm(true);}
+    void refresh();
+  },[mode]);
   const contactOptions=contacts.filter(c=>isPurchase?["supplier","consignor","other"].includes(c.contactType):["customer","other"].includes(c.contactType));
   const itemOptions=items.filter(item=>(item.status==="in_stock"||item.status==="reserved")&&item.ownershipType==="business");
   const shown=useMemo(()=>documents.filter(d=>!query||[(d.purchaseNumber||d.invoiceNumber||""),d.reference||"",d.paymentStatus,contacts.find(c=>c.id===(isPurchase?d.supplierId:d.customerId))?.name||"",...d.lines.flatMap(line=>[line.name,line.sku])].some(v=>v.toLowerCase().includes(query.toLowerCase()))),[documents,query]);

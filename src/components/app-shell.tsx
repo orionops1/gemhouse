@@ -16,10 +16,10 @@ import {
   Gem,
   Lock,
   LogOut,
-  MapPin,
   Menu,
+  Plus,
+  Receipt,
   Settings,
-  Sparkles,
   Users,
   Wallet,
   X,
@@ -34,7 +34,6 @@ const navGroups = [
     title: "INVENTORY",
     links: [
       { label: "Stock & Jewellery", href: "/", icon: Boxes },
-      { label: "Locations", href: "/locations", icon: MapPin },
       { label: "Stock movements", href: "/stock-movements", icon: Activity },
     ],
   },
@@ -42,7 +41,6 @@ const navGroups = [
     title: "GEMOLOGY",
     links: [
       { label: "Gem certificates", href: "/certificates", icon: Award },
-      { label: "Gemology notebook", href: "/gemology", icon: Sparkles },
     ],
   },
   {
@@ -243,6 +241,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="topbar-actions">
+            <Link href="/sales?new=1" className="primary-button topbar-pos-btn">
+              <Plus size={14} /> Quick Sale
+            </Link>
+            <Link href="/billing?new=1" className="secondary-button topbar-pos-btn">
+              <Receipt size={14} /> New Bill
+            </Link>
             <span className="system-status" title="Workspace automatically locks after 5 minutes of inactivity">
               <Lock size={11} style={{ color: "#6b1d2f" }} /> Auto-lock 5m
             </span>

@@ -102,7 +102,7 @@ export function InventoryDashboard(){
         </section>
         <div className="bottom-grid">
           <a href="/stock-movements" className="insight-card"><div className="insight-icon"><Activity size={18}/></div><div><h3>Stock movement register</h3><p>Review opening balances, purchases, sales, transfers, adjustments and processing custody events.</p><span className="coming-label">OPEN STOCK CONTROL <ArrowRight size={12}/></span></div></a>
-          <a href="/gemology" className="insight-card"><div className="insight-icon"><Sparkles size={18}/></div><div><h3>Gemology notebook</h3><p>Link instrument readings, observations and interpretations to each specimen dossier.</p><span className="coming-label">OPEN GEMOLOGY <ArrowRight size={12}/></span></div></a>
+          <a href="/certificates" className="insight-card"><div className="insight-icon"><Sparkles size={18}/></div><div><h3>Gem certificates &amp; memo cards</h3><p>Issue small paper memo cards and A4 identification reports with QR verification.</p><span className="coming-label">OPEN CERTIFICATES <ArrowRight size={12}/></span></div></a>
         </div>
         <footer className="page-footer"><span>GEMHOUSE <b>·</b> INVENTORY MANAGEMENT</span><span>All values shown in Sri Lankan rupees (LKR)</span></footer>
       </div>

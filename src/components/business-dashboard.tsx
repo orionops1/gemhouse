@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Activity, AlertTriangle, ArrowDownLeft, ArrowRight, ArrowUpRight,
-  Boxes, CalendarClock, CheckCircle2, ClipboardList, Gem,
+  Boxes, CalendarClock, CheckCircle2, ClipboardList, Gem, Package,
   Plus, RefreshCw, ShoppingBag, ShoppingCart, TrendingUp, Wallet
 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";

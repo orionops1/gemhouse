@@ -15,6 +15,7 @@ Gemhouse manages individual gemstones, gemstone parcels, finished jewellery, pre
 - Supplier payment vouchers and customer payment receipts, linked to the Cashbook
 - Owner-only business identity settings for customer-facing invoices and receipts
 - Reports, private backups, customer-visible order tracking and consent-controlled WhatsApp updates
+- Jewellery component reservation and release, and retained issued-certificate records with disableable public verification
 - Vercel deployment connected to GitHub
 
 ## Stack

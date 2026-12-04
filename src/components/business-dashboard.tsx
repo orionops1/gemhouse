@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Activity, AlertTriangle, ArrowDownLeft, ArrowRight, ArrowUpRight, BarChart3,
-  Boxes, CalendarClock, CheckCircle2, ClipboardList, Coins, Gem, Package,
+  Activity, AlertTriangle, ArrowDownLeft, ArrowRight, ArrowUpRight,
+  Boxes, CalendarClock, CheckCircle2, ClipboardList, Gem,
   Plus, RefreshCw, ShoppingBag, ShoppingCart, TrendingUp, Wallet
 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";

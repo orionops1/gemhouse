@@ -36,6 +36,7 @@ const navGroups = [
     title: "GEMOLOGY",
     links: [
       { label: "Gemology notebook", href: "/gemology", icon: Sparkles },
+      { label: "Gem certificates", href: "/certificates", icon: FileText },
     ],
   },
   {
@@ -78,6 +79,7 @@ function pageTitle(pathname: string): string {
   if (pathname === "/locations") return "Locations";
   if (pathname === "/stock-movements") return "Stock movements";
   if (pathname === "/gemology") return "Gemology notebook";
+  if (pathname === "/certificates") return "Gem certificates";
   if (pathname === "/reports") return "Reports";
   if (pathname === "/activity") return "Activity log";
   if (pathname === "/settings") return "Business settings";
@@ -89,7 +91,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileNav, setMobileNav] = useState(false);
   const { data: session, isPending } = authClient.useSession();
 
-  const isPublicRoute = pathname === "/sign-in" || pathname.startsWith("/track/");
+  const isPublicRoute = pathname === "/sign-in" || pathname.startsWith("/track/") || pathname.startsWith("/verify/");
   if (isPublicRoute || isPending || !session?.user) {
     return <>{children}</>;
   }

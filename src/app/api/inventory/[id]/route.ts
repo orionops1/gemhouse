@@ -2,7 +2,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getTransactionalDb } from "@/lib/db/transaction";
-import { auditEvents, gemTests, inventoryItems, itemAttachments, itemValuations, processingJobOutputs, processingJobs, stockMovements } from "@/lib/db/schema";
+import { auditEvents, gemCertificates, gemTests, inventoryItems, itemAttachments, itemValuations, jewelleryStones, processingJobOutputs, processingJobs, stockMovements } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +30,9 @@ const patchSchema=z.object({
   certificateDate:z.preprocess(v=>v===""?null:v,z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional()),
   certificateStatus:textField(60),barcode:textField(120),
   costCurrency:z.string().trim().length(3).optional(),askingCurrency:z.string().trim().length(3).optional(),
+  jewelleryType:textField(60),metalType:textField(60),metalPurity:textField(40),
+  grossWeightG:numberField(100000),metalWeightG:numberField(100000),
+  ringSize:textField(40),settingStyle:textField(80),hallmark:textField(80),
   acquiredAt:z.preprocess(v=>v===""?null:v,z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional())
 }).strict();
 
@@ -42,12 +45,14 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
     const db=getDb();
     const [item]=await db.select().from(inventoryItems).where(and(eq(inventoryItems.id,id),eq(inventoryItems.userId,owner.id))).limit(1);
     if(!item) return Response.json({error:"not_found"},{status:404});
-    const [tests,valuations,jobs,attachments,movements]=await Promise.all([
+    const [tests,valuations,jobs,attachments,movements,mountedStones,certificates]=await Promise.all([
       db.select().from(gemTests).where(and(eq(gemTests.itemId,id),eq(gemTests.userId,owner.id))).orderBy(desc(gemTests.testedAt)),
       db.select().from(itemValuations).where(and(eq(itemValuations.itemId,id),eq(itemValuations.userId,owner.id))).orderBy(desc(itemValuations.valuationDate)),
       db.select().from(processingJobs).where(and(eq(processingJobs.sourceItemId,id),eq(processingJobs.userId,owner.id))).orderBy(desc(processingJobs.createdAt)),
       db.select().from(itemAttachments).where(and(eq(itemAttachments.itemId,id),eq(itemAttachments.userId,owner.id))).orderBy(desc(itemAttachments.createdAt)),
-      db.select().from(stockMovements).where(and(eq(stockMovements.itemId,id),eq(stockMovements.userId,owner.id))).orderBy(desc(stockMovements.createdAt))
+      db.select().from(stockMovements).where(and(eq(stockMovements.itemId,id),eq(stockMovements.userId,owner.id))).orderBy(desc(stockMovements.createdAt)),
+      db.select().from(jewelleryStones).where(and(eq(jewelleryStones.jewelleryItemId,id),eq(jewelleryStones.userId,owner.id))).orderBy(jewelleryStones.createdAt),
+      db.select({id:gemCertificates.id,certificateNumber:gemCertificates.certificateNumber,issueDate:gemCertificates.issueDate,identification:gemCertificates.identification,weightCt:gemCertificates.weightCt,dimensionsMm:gemCertificates.dimensionsMm,refractiveIndex:gemCertificates.refractiveIndex}).from(gemCertificates).where(and(eq(gemCertificates.itemId,id),eq(gemCertificates.userId,owner.id))).orderBy(desc(gemCertificates.issueDate))
     ]);
     const jobOutputs=jobs.length?await db.select({
       jobId:processingJobOutputs.jobId,itemId:inventoryItems.id,sku:inventoryItems.sku,
@@ -56,7 +61,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
     }).from(processingJobOutputs).innerJoin(inventoryItems,eq(processingJobOutputs.itemId,inventoryItems.id))
       .where(and(eq(processingJobOutputs.userId,owner.id),inArray(processingJobOutputs.jobId,jobs.map(job=>job.id)))):[];
     const jobsWithOutputs=jobs.map(job=>({...job,outputs:jobOutputs.filter(output=>output.jobId===job.id)}));
-    return Response.json({item,tests,valuations,processingJobs:jobsWithOutputs,attachments,movements});
+    return Response.json({item,tests,valuations,processingJobs:jobsWithOutputs,attachments,movements,mountedStones,certificates});
   } catch(error) {
     console.error("Gem dossier read failed:",error);
     return Response.json({error:"gem_dossier_unavailable"},{status:503});
@@ -80,6 +85,8 @@ export async function PATCH(request:Request,{params}:{params:Promise<{id:string}
       widthMm:p.widthMm===undefined?undefined:String(p.widthMm),
       depthMm:p.depthMm===undefined?undefined:String(p.depthMm),
       specificGravity:p.specificGravity===undefined?undefined:String(p.specificGravity),
+      grossWeightG:p.grossWeightG===undefined?undefined:String(p.grossWeightG),
+      metalWeightG:p.metalWeightG===undefined?undefined:String(p.metalWeightG),
       updatedAt:new Date()
     };
     const item=await getTransactionalDb().transaction(async tx=>{

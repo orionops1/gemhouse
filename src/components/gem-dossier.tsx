@@ -14,14 +14,18 @@ type Item = {
   refractiveIndex:string|null;specificGravity:string|null;fluorescence:string|null;pleochroism:string|null;
   treatment:string|null;certificateLab:string|null;certificateNumber:string|null;certificateDate:string|null;
   certificateStatus:string|null;microscopeNotes:string|null;spectroscopeNotes:string|null;barcode:string|null;acquiredAt:string|null;
+  jewelleryType:string|null;metalType:string|null;metalPurity:string|null;grossWeightG:string|null;metalWeightG:string|null;
+  ringSize:string|null;settingStyle:string|null;hallmark:string|null;
 };
+type MountedStone = {id:string;stoneItemId:string|null;stoneName:string;species:string|null;variety:string|null;colour:string|null;weightCt:string|null;quantity:number;role:string;notes:string|null};
+type LinkedCertificate = {id:string;certificateNumber:string;issueDate:string;identification:string;weightCt:string|null;dimensionsMm:string|null;refractiveIndex:string|null};
 type Test = {id:string;testedAt:string;instrument:string;method:string|null;reading:string|null;observation:string;interpretation:string|null;confidence:string|null;reportReference:string|null;notes:string|null};
 type Valuation = {id:string;valuationDate:string;basis:string;currency:string;amount:string;method:string|null;confidence:string|null;valuer:string|null;notes:string|null};
 type Job = {id:string;jobNumber:string;jobType:string;status:string;startedAt:string|null;completedAt:string|null;inputWeightCt:string|null;outputWeightCt:string|null;yieldPercent:string|null;temperatureC:string|null;durationHours:string|null;costLkr:string|null;currency:string;treatmentDetails:string|null;notes:string|null;outputs?:{itemId:string;sku:string;name:string;outputWeightCt:string|null;quantity:number;notes:string|null}[]};
 type AvailableItem = {id:string;sku:string;name:string;weightCt:string|null;quantity:number};
 type ServiceContact = {id:string;name:string;company:string|null;contactType:string};
 type Movement = {id:string;movementType:string;quantityChange:number;fromLocation:string|null;toLocation:string|null;reference:string|null;notes:string|null;createdAt:string};
-type Dossier = {item:Item;tests:Test[];valuations:Valuation[];processingJobs:Job[];attachments:{id:string;fileName:string;fileUrl:string;mimeType:string|null;attachmentType:string;caption:string|null}[];movements:Movement[]};
+type Dossier = {item:Item;tests:Test[];valuations:Valuation[];processingJobs:Job[];attachments:{id:string;fileName:string;fileUrl:string;mimeType:string|null;attachmentType:string;caption:string|null}[];movements:Movement[];mountedStones?:MountedStone[];certificates?:LinkedCertificate[]};
 type Tab = "Details" | "Gemology" | "Valuations" | "Processing" | "History" | "Files";
 const money = (value:string|number|null|undefined,currency="LKR") => value==null||value===""?"—":new Intl.NumberFormat("en-LK",{style:"currency",currency,maximumFractionDigits:2}).format(Number(value));
 const dateLabel = (value:string|null|undefined) => value?new Date(value).toLocaleDateString("en-LK",{year:"numeric",month:"short",day:"numeric"}):"—";
@@ -38,6 +42,8 @@ export function GemDossier({id}:{id:string}) {
   const [showTest,setShowTest]=useState(false);
   const [showValuation,setShowValuation]=useState(false);
   const [showJob,setShowJob]=useState(false);
+  const [showMountStone,setShowMountStone]=useState(false);
+  const [mountForm,setMountForm]=useState({stoneItemId:"",stoneName:"",species:"",variety:"",colour:"",weightCt:"",quantity:"1",role:"center",reserveStone:true,notes:""});
   const [uploadFile,setUploadFile]=useState<File|null>(null);
   const [availableItems,setAvailableItems]=useState<AvailableItem[]>([]);
   const [serviceContacts,setServiceContacts]=useState<ServiceContact[]>([]);
@@ -63,7 +69,10 @@ export function GemDossier({id}:{id:string}) {
         specificGravity:item.specificGravity||"",fluorescence:item.fluorescence||"",pleochroism:item.pleochroism||"",
         treatment:item.treatment||"",certificateLab:item.certificateLab||"",certificateNumber:item.certificateNumber||"",
         certificateDate:item.certificateDate||"",certificateStatus:item.certificateStatus||"",microscopeNotes:item.microscopeNotes||"",
-        spectroscopeNotes:item.spectroscopeNotes||"",location:item.location||"",notes:item.notes||""});
+        spectroscopeNotes:item.spectroscopeNotes||"",location:item.location||"",notes:item.notes||"",
+        jewelleryType:item.jewelleryType||"",metalType:item.metalType||"",metalPurity:item.metalPurity||"",
+        grossWeightG:item.grossWeightG||"",metalWeightG:item.metalWeightG||"",ringSize:item.ringSize||"",
+        settingStyle:item.settingStyle||"",hallmark:item.hallmark||""});
     } catch(e) { setError(e instanceof Error?e.message:"Unable to load this gem dossier."); }
     finally { setLoading(false); }
   }
@@ -130,6 +139,17 @@ export function GemDossier({id}:{id:string}) {
     } catch(e) {setError(e instanceof Error?e.message:"Unable to archive this item.");}
     finally {setSaving(false);}
   }
+  async function unmountStone(stoneId:string) {
+    if(!window.confirm("Remove this mounted stone record from the jewellery item?")) return;
+    setSaving(true);setError("");setNotice("");
+    try {
+      const response=await fetch(`/api/inventory/${id}/stones?stoneId=${stoneId}`,{method:"DELETE"});
+      const result=await response.json();
+      if(!response.ok) throw new Error(result.error||"Unable to remove stone.");
+      setNotice("Mounted stone removed.");await refresh();
+    } catch(e) {setError(e instanceof Error?e.message:"Unable to remove stone.");}
+    finally {setSaving(false);}
+  }
 
   if(loading) return <div className="dossier-loading"><span className="loader"/> Loading gem dossier…</div>;
   if(error&&!data) return <main className="dossier-wrap"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Back to Gemhouse</Link><div className="dossier-error"><ShieldCheck size={22}/><h2>Unable to open this record</h2><p>{error}</p><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Try again</button></div></main>;
@@ -145,7 +165,7 @@ export function GemDossier({id}:{id:string}) {
     <header className="dossier-header">
       <div className="dossier-stone-mark"><Gem size={27}/></div>
       <div className="dossier-title"><span className="eyebrow">GEM SPECIMEN DOSSIER · {item.sku}</span><h1>{item.name}</h1><p>{[item.gemstoneSpecies,item.variety,item.colour].filter(Boolean).join(" · ")||"Gemstone record"} <span>·</span> {label(item.form||item.itemType)}</p></div>
-      <div className="dossier-actions"><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button>{item.status!=="archived"&&item.status!=="in_processing"&&<button className="secondary-button" disabled={saving} onClick={()=>void archiveItem()}>Archive</button>}<button className="primary-button" onClick={()=>setShowEdit(true)}><Pencil size={15}/> Edit details</button></div>
+      <div className="dossier-actions"><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button><Link href={`/certificates?itemId=${item.id}`} className="secondary-button"><ClipboardList size={15}/> Issue certificate</Link>{item.status!=="archived"&&item.status!=="in_processing"&&<button className="secondary-button" disabled={saving} onClick={()=>void archiveItem()}>Archive</button>}<button className="primary-button" onClick={()=>setShowEdit(true)}><Pencil size={15}/> Edit details</button></div>
     </header>
     <div className="dossier-summary">
       <div><span>Weight</span><strong>{item.weightCt?Number(item.weightCt).toFixed(3)+" ct":"—"}</strong></div>
@@ -171,9 +191,21 @@ export function GemDossier({id}:{id:string}) {
       <section className="dossier-card"><div className="dossier-card-title"><div><h2>Origin and ownership</h2><p>Provenance notes are not a laboratory conclusion</p></div></div><div className="dossier-stack">
         {field("Recorded origin",item.origin)}{field("Origin evidence",item.originEvidence)}{field("Ownership",label(item.ownershipType))}{field("Owner / consignor",item.ownerName)}{field("Location",item.location)}{field("Quantity",String(item.quantity)+" "+item.unit)}
       </div></section>
-      <section className="dossier-card"><div className="dossier-card-title"><div><h2>Certificate reference</h2><p>External report details</p></div></div><div className="dossier-stack">
+      <section className="dossier-card"><div className="dossier-card-title"><div><h2>Certificate reference</h2><p>External report & issued certificates</p></div><Link href={`/certificates?itemId=${item.id}`} className="secondary-button"><Plus size={14}/> Issue</Link></div><div className="dossier-stack">
         {field("Laboratory",item.certificateLab)}{field("Certificate number",item.certificateNumber)}{field("Certificate date",dateLabel(item.certificateDate))}{field("Status",label(item.certificateStatus))}
+        {data.certificates&&data.certificates.length>0&&<div className="dossier-linked-outputs"><b>Issued Gemhouse certificates</b>{data.certificates.map(c=><Link key={c.id} href={`/certificates?certId=${c.id}`}>{c.certificateNumber} · {c.identification}{c.weightCt?" · "+c.weightCt+" ct":""}</Link>)}</div>}
       </div></section>
+      {item.itemType==="jewellery"&&<section className="dossier-card dossier-card-wide">
+        <div className="dossier-card-title"><div><h2>Jewellery specifications & mounted stones</h2><p>Metalwork details and gemstones set into this piece</p></div><button type="button" className="primary-button" onClick={()=>{setMountForm({stoneItemId:"",stoneName:"",species:"",variety:"",colour:"",weightCt:"",quantity:"1",role:"center",reserveStone:true,notes:""});setShowMountStone(true);}}><Plus size={14}/> Mount stone</button></div>
+        <div className="dossier-fields" style={{marginBottom:16}}>
+          {field("Jewellery type",label(item.jewelleryType))}{field("Metal",label(item.metalType))}{field("Purity",item.metalPurity)}
+          {field("Gross weight",item.grossWeightG?item.grossWeightG+" g":null)}{field("Net metal weight",item.metalWeightG?item.metalWeightG+" g":null)}
+          {field("Ring size / length",item.ringSize)}{field("Setting style",item.settingStyle)}{field("Hallmark",item.hallmark)}
+        </div>
+        {data.mountedStones&&data.mountedStones.length>0?<div className="dossier-table-wrap"><table className="dossier-table"><thead><tr><th>ROLE</th><th>STONE</th><th>SPECIES / VARIETY</th><th>COLOUR</th><th>WEIGHT</th><th>QTY</th><th>ACTION</th></tr></thead><tbody>
+          {data.mountedStones.map(s=><tr key={s.id}><td>{label(s.role)}</td><td>{s.stoneItemId?<Link href={`/inventory/${s.stoneItemId}`} className="commerce-document-open">{s.stoneName}</Link>:<strong>{s.stoneName}</strong>}</td><td>{[s.species,s.variety].filter(Boolean).join(" · ")||"—"}</td><td>{s.colour||"—"}</td><td>{s.weightCt?s.weightCt+" ct":"—"}</td><td>{s.quantity}</td><td><button type="button" className="commerce-remove" disabled={saving} onClick={()=>void unmountStone(s.id)}>Remove</button></td></tr>)}
+        </tbody></table></div>:<p className="dossier-notes">No mounted gemstones recorded on this jewellery piece yet.</p>}
+      </section>}
       <section className="dossier-card"><div className="dossier-card-title"><div><h2>Commercial record</h2><p>Amounts recorded against this item</p></div></div><div className="dossier-stack">
         {field("Acquisition cost",money(item.purchaseCostLkr))}{field("Asking price",money(item.askingPriceLkr))}{field("Barcode",item.barcode)}{field("SKU / reference",item.sku)}
       </div></section>
@@ -225,8 +257,21 @@ export function GemDossier({id}:{id:string}) {
     </section>}
     <footer className="dossier-footer"><span>GEMHOUSE · PRIVATE GEM DOSSIER</span><span>Data saved in your private workspace</span></footer>
 
-    {showEdit&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowEdit(false);}}><section className="item-modal dossier-modal" role="dialog" aria-modal="true"><div className="modal-heading"><div><span className="eyebrow">SPECIMEN RECORD</span><h2>Edit gem details</h2><p>Update physical observations, provenance and certificate references.</p></div><button className="icon-button" onClick={()=>setShowEdit(false)}>×</button></div><form className="item-form" onSubmit={saveEdit}><div className="form-grid">
-      {(["name","form","origin","originEvidence","transparency","clarityGrade","cutShape","cutStyle","cutQuality","lengthMm","widthMm","depthMm","refractiveIndex","specificGravity","fluorescence","pleochroism","treatment","certificateLab","certificateNumber","certificateDate","certificateStatus","location"] as const).map(key=><label key={key}>{label(key)}<input type={key==="certificateDate"?"date":"text"} value={edit[key]||""} onChange={e=>updateEdit(key,e.target.value)}/></label>)}
+    {showMountStone&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowMountStone(false);}}><section className="item-modal dossier-modal" role="dialog" aria-modal="true"><div className="modal-heading"><div><span className="eyebrow">JEWELLERY MOUNTING</span><h2>Mount gemstone to {item.sku}</h2><p>Link an existing gemstone from inventory or record stone details manually.</p></div><button className="icon-button" onClick={()=>setShowMountStone(false)}>×</button></div><form className="item-form" onSubmit={e=>{e.preventDefault();void submit(`/api/inventory/${id}/stones`,{...mountForm,stoneItemId:mountForm.stoneItemId||undefined,weightCt:mountForm.weightCt?Number(mountForm.weightCt):undefined,quantity:Number(mountForm.quantity)},()=>setShowMountStone(false));}}><div className="form-grid">
+      <label className="full-field">Link inventory stone (optional)<select value={mountForm.stoneItemId} onChange={e=>{const sid=e.target.value;const found=availableItems.find(a=>a.id===sid);setMountForm({...mountForm,stoneItemId:sid,stoneName:found?found.name:mountForm.stoneName,weightCt:found?.weightCt||mountForm.weightCt});}}><option value="">Enter stone manually</option>{availableItems.map(a=><option key={a.id} value={a.id}>{a.name} · {a.sku}{a.weightCt?" · "+a.weightCt+" ct":""}</option>)}</select></label>
+      <label>Stone name / description *<input required={!mountForm.stoneItemId} value={mountForm.stoneName} onChange={e=>setMountForm({...mountForm,stoneName:e.target.value})} placeholder="e.g. Natural Blue Sapphire"/></label>
+      <label>Role<select value={mountForm.role} onChange={e=>setMountForm({...mountForm,role:e.target.value})}><option value="center">Center stone</option><option value="accent">Accent stone</option><option value="side">Side stone</option><option value="other">Other</option></select></label>
+      <label>Species<input value={mountForm.species} onChange={e=>setMountForm({...mountForm,species:e.target.value})} placeholder="e.g. Corundum"/></label>
+      <label>Variety<input value={mountForm.variety} onChange={e=>setMountForm({...mountForm,variety:e.target.value})} placeholder="e.g. Sapphire"/></label>
+      <label>Colour<input value={mountForm.colour} onChange={e=>setMountForm({...mountForm,colour:e.target.value})} placeholder="e.g. Royal Blue"/></label>
+      <label>Weight (ct)<input type="number" min="0.001" step="0.001" value={mountForm.weightCt} onChange={e=>setMountForm({...mountForm,weightCt:e.target.value})}/></label>
+      <label>Quantity<input type="number" min="1" step="1" required value={mountForm.quantity} onChange={e=>setMountForm({...mountForm,quantity:e.target.value})}/></label>
+      {mountForm.stoneItemId&&<label className="full-field order-form-check"><input type="checkbox" checked={mountForm.reserveStone} onChange={e=>setMountForm({...mountForm,reserveStone:e.target.checked})}/> Reserve linked inventory stone and log stock movement</label>}
+      <label className="full-field">Notes<textarea rows={2} value={mountForm.notes} onChange={e=>setMountForm({...mountForm,notes:e.target.value})}/></label>
+    </div><div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setShowMountStone(false)}>Cancel</button><button className="primary-button" disabled={saving}>{saving?"Saving…":"Mount stone"}</button></div></form></section></div>}
+
+    {showEdit&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowEdit(false);}}><section className="item-modal dossier-modal" role="dialog" aria-modal="true"><div className="modal-heading"><div><span className="eyebrow">SPECIMEN RECORD</span><h2>Edit {item.itemType==="jewellery"?"jewellery & stone":"gem"} details</h2><p>Update physical observations, provenance and certificate references.</p></div><button className="icon-button" onClick={()=>setShowEdit(false)}>×</button></div><form className="item-form" onSubmit={saveEdit}><div className="form-grid">
+      {(item.itemType==="jewellery"?(["name","jewelleryType","metalType","metalPurity","grossWeightG","metalWeightG","ringSize","settingStyle","hallmark","location"] as const):(["name","form","origin","originEvidence","transparency","clarityGrade","cutShape","cutStyle","cutQuality","lengthMm","widthMm","depthMm","refractiveIndex","specificGravity","fluorescence","pleochroism","treatment","certificateLab","certificateNumber","certificateDate","certificateStatus","location"] as const)).map(key=><label key={key}>{label(key)}<input type={key==="certificateDate"?"date":"text"} value={edit[key]||""} onChange={e=>updateEdit(key,e.target.value)}/></label>)}
       <label className="full-field">Microscope notes<textarea rows={3} value={edit.microscopeNotes||""} onChange={e=>updateEdit("microscopeNotes",e.target.value)}/></label>
       <label className="full-field">Spectroscope notes<textarea rows={3} value={edit.spectroscopeNotes||""} onChange={e=>updateEdit("spectroscopeNotes",e.target.value)}/></label>
       <label className="full-field">General notes<textarea rows={3} value={edit.notes||""} onChange={e=>updateEdit("notes",e.target.value)}/></label>

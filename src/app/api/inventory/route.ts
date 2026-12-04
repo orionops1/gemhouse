@@ -43,6 +43,9 @@ const itemSchema = z.object({
   certificateDate:optionalDate, certificateStatus:optionalText(60), barcode:optionalText(120),
   costCurrency:z.string().trim().min(3).max(3).default("LKR"),
   askingCurrency:z.string().trim().min(3).max(3).default("LKR"),
+  jewelleryType:optionalText(60), metalType:optionalText(60), metalPurity:optionalText(40),
+  grossWeightG:optionalNumber(100000), metalWeightG:optionalNumber(100000),
+  ringSize:optionalText(40), settingStyle:optionalText(80), hallmark:optionalText(80),
   acquiredAt:optionalDate
 }).superRefine((value,ctx)=>{
   if(value.itemType==="gemstone"&&value.quantity!==1){
@@ -115,6 +118,10 @@ export async function POST(request:Request) {
       spectroscopeNotes:value.spectroscopeNotes, certificateLab:value.certificateLab,
       certificateNumber:value.certificateNumber, certificateDate:value.certificateDate,
       certificateStatus:value.certificateStatus, barcode:value.barcode,
+      jewelleryType:value.jewelleryType, metalType:value.metalType, metalPurity:value.metalPurity,
+      grossWeightG:value.grossWeightG===undefined?undefined:String(value.grossWeightG),
+      metalWeightG:value.metalWeightG===undefined?undefined:String(value.metalWeightG),
+      ringSize:value.ringSize, settingStyle:value.settingStyle, hallmark:value.hallmark,
       acquiredAt:value.acquiredAt
     });
     const item=await getTransactionalDb().transaction(async tx=>{

@@ -46,6 +46,9 @@ export const inventoryItems = pgTable("inventory_items", {
   certificateNumber:text("certificate_number"), certificateDate:date("certificate_date"),
   certificateStatus:text("certificate_status"), barcode:text("barcode"),
   costCurrency:text("cost_currency").notNull().default("LKR"), askingCurrency:text("asking_currency").notNull().default("LKR"),
+  jewelleryType:text("jewellery_type"), metalType:text("metal_type"), metalPurity:text("metal_purity"),
+  grossWeightG:numeric("gross_weight_g",{precision:10,scale:3}), metalWeightG:numeric("metal_weight_g",{precision:10,scale:3}),
+  ringSize:text("ring_size"), settingStyle:text("setting_style"), hallmark:text("hallmark"),
   acquiredAt:date("acquired_at"), createdAt:timestamp("created_at").notNull().defaultNow(),
   updatedAt:timestamp("updated_at").notNull().defaultNow()
 }, t=>[
@@ -361,4 +364,66 @@ export const documentSequences = pgTable("document_sequences", {
   updatedAt:timestamp("updated_at").notNull().defaultNow()
 }, t=>[
   uniqueIndex("document_sequences_user_prefix_unique").on(t.userId,t.prefix)
+]);
+
+export const jewelleryStones = pgTable("jewellery_stones", {
+  id:uuid("id").defaultRandom().primaryKey(),
+  userId:text("user_id").notNull().references(()=>user.id,{onDelete:"cascade"}),
+  jewelleryItemId:uuid("jewellery_item_id").notNull().references(()=>inventoryItems.id,{onDelete:"cascade"}),
+  stoneItemId:uuid("stone_item_id").references(()=>inventoryItems.id,{onDelete:"set null"}),
+  stoneName:text("stone_name").notNull(),
+  species:text("species"),
+  variety:text("variety"),
+  colour:text("colour"),
+  weightCt:numeric("weight_ct",{precision:12,scale:3}),
+  quantity:integer("quantity").notNull().default(1),
+  role:text("role").notNull().default("center"),
+  notes:text("notes"),
+  createdAt:timestamp("created_at").notNull().defaultNow()
+}, t=>[
+  index("jewellery_stones_user_jewellery_idx").on(t.userId,t.jewelleryItemId),
+  index("jewellery_stones_stone_idx").on(t.stoneItemId)
+]);
+
+export const gemCertificates = pgTable("gem_certificates", {
+  id:uuid("id").defaultRandom().primaryKey(),
+  userId:text("user_id").notNull().references(()=>user.id,{onDelete:"cascade"}),
+  certificateNumber:text("certificate_number").notNull(),
+  issueDate:date("issue_date").notNull(),
+  itemId:uuid("item_id").references(()=>inventoryItems.id,{onDelete:"set null"}),
+  clientName:text("client_name"),
+  reference:text("reference"),
+  photoBlobPath:text("photo_blob_path"),
+  photoMimeType:text("photo_mime_type"),
+  identification:text("identification").notNull(),
+  species:text("species"),
+  variety:text("variety"),
+  colour:text("colour"),
+  weightCt:numeric("weight_ct",{precision:12,scale:3}),
+  dimensionsMm:text("dimensions_mm"),
+  shapeCut:text("shape_cut"),
+  cuttingStyle:text("cutting_style"),
+  transparency:text("transparency"),
+  refractiveIndex:text("refractive_index"),
+  specificGravity:text("specific_gravity"),
+  opticCharacter:text("optic_character"),
+  pleochroism:text("pleochroism"),
+  fluorescence:text("fluorescence"),
+  absorptionSpectrum:text("absorption_spectrum"),
+  magnificationNotes:text("magnification_notes"),
+  origin:text("origin"),
+  treatmentComments:text("treatment_comments"),
+  testedBy:text("tested_by"),
+  signatory:text("signatory"),
+  notes:text("notes"),
+  verifyTokenHash:text("verify_token_hash"),
+  verifyTokenEncrypted:text("verify_token_encrypted"),
+  verifyEnabled:boolean("verify_enabled").notNull().default(true),
+  createdAt:timestamp("created_at").notNull().defaultNow(),
+  updatedAt:timestamp("updated_at").notNull().defaultNow()
+}, t=>[
+  uniqueIndex("gem_certificates_user_number_unique").on(t.userId,t.certificateNumber),
+  uniqueIndex("gem_certificates_verify_hash_unique").on(t.verifyTokenHash),
+  index("gem_certificates_user_date_idx").on(t.userId,t.issueDate),
+  index("gem_certificates_user_item_idx").on(t.userId,t.itemId)
 ]);

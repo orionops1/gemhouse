@@ -50,6 +50,13 @@
       "when": 1796054400000,
       "tag": "0007_sequences_and_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796380000000,
+      "tag": "0008_jewellery_and_certificates",
+      "breakpoints": true
     }
   ]
 }

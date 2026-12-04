@@ -10,7 +10,7 @@ const typeOptions=[["all","All stock"],["gemstone","Individual gemstones"],["gem
 const statusOptions=[["active","Active stock"],["all","All statuses"],["in_stock","In stock"],["reserved","Reserved"],["in_processing","In processing"],["sold","Sold"],["out_of_stock","Out of stock"],["archived","Archived"]];
 const typeNames:Record<string,string>={gemstone:"Gemstone",gem_parcel:"Gem parcel",jewellery:"Jewellery",precious_metal:"Precious metal",tool:"Tool",workshop_material:"Workshop material"};
 const money=new Intl.NumberFormat("en-LK",{style:"currency",currency:"LKR",maximumFractionDigits:0});
-const blankForm={sku:"",name:"",itemType:"gemstone",gemstoneSpecies:"",variety:"",colour:"",treatment:"",cutShape:"",weightCt:"",quantity:"1",unit:"pcs",ownershipType:"business",ownerName:"",location:"",purchaseCostLkr:"",askingPriceLkr:"",notes:""};
+const blankForm={sku:"",name:"",itemType:"gemstone",gemstoneSpecies:"",variety:"",colour:"",treatment:"",cutShape:"",weightCt:"",quantity:"1",unit:"pcs",ownershipType:"business",ownerName:"",location:"",purchaseCostLkr:"",askingPriceLkr:"",jewelleryType:"",metalType:"",metalPurity:"",grossWeightG:"",metalWeightG:"",ringSize:"",settingStyle:"",hallmark:"",notes:""};
 export function InventoryDashboard(){
   const {data:session,isPending}=authClient.useSession();
   const [setup,setSetup]=useState<Setup|null>(null);const [items,setItems]=useState<Item[]>([]);
@@ -52,7 +52,7 @@ export function InventoryDashboard(){
   const thirdParty=activeItems.filter(item=>item.ownershipType!=="business").length;
   async function createItem(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setSaving(true);setFormError("");
-    const body={...form,quantity:Number(form.quantity),weightCt:form.weightCt?Number(form.weightCt):undefined,purchaseCostLkr:form.purchaseCostLkr?Number(form.purchaseCostLkr):undefined,askingPriceLkr:form.askingPriceLkr?Number(form.askingPriceLkr):undefined};
+    const body={...form,quantity:Number(form.quantity),weightCt:form.weightCt?Number(form.weightCt):undefined,purchaseCostLkr:form.purchaseCostLkr?Number(form.purchaseCostLkr):undefined,askingPriceLkr:form.askingPriceLkr?Number(form.askingPriceLkr):undefined,grossWeightG:form.grossWeightG?Number(form.grossWeightG):undefined,metalWeightG:form.metalWeightG?Number(form.metalWeightG):undefined};
     try{
       const response=await fetch("/api/inventory",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
       const data=await response.json();if(!response.ok)throw new Error(data.error==="duplicate_sku"?"This SKU is already in your inventory.":data.error||"Unable to save this item.");
@@ -113,7 +113,17 @@ export function InventoryDashboard(){
         <label>SKU / reference *<input value={form.sku} onChange={e=>setForm({...form,sku:e.target.value})} required placeholder="e.g. GEM-0001"/></label>
         <label>Stock category<select value={form.itemType} onChange={e=>setForm({...form,itemType:e.target.value,quantity:["gemstone","gem_parcel"].includes(e.target.value)?"1":form.quantity,unit:e.target.value==="gem_parcel"?"parcel":form.unit})}>{typeOptions.filter(t=>t[0]!=="all").map(t=><option key={t[0]} value={t[0]}>{t[1]}</option>)}</select></label>
         <label>Ownership<select value={form.ownershipType} onChange={e=>setForm({...form,ownershipType:e.target.value})}><option value="business">Business owned</option><option value="customer">Customer owned</option><option value="consignment">Consignment</option></select></label>
-        <label>Gemstone species<input value={form.gemstoneSpecies} onChange={e=>setForm({...form,gemstoneSpecies:e.target.value})} placeholder="e.g. Corundum"/></label>
+        {form.itemType==="jewellery"&&<>
+          <label>Jewellery type<select value={form.jewelleryType} onChange={e=>setForm({...form,jewelleryType:e.target.value})}><option value="">Select type</option><option value="ring">Ring</option><option value="pendant">Pendant</option><option value="earrings">Earrings</option><option value="bracelet">Bracelet</option><option value="necklace">Necklace</option><option value="brooch">Brooch</option><option value="other">Other</option></select></label>
+          <label>Metal type<select value={form.metalType} onChange={e=>setForm({...form,metalType:e.target.value})}><option value="">Select metal</option><option value="yellow_gold">Yellow Gold</option><option value="white_gold">White Gold</option><option value="rose_gold">Rose Gold</option><option value="platinum">Platinum</option><option value="silver">Silver</option><option value="other">Other</option></select></label>
+          <label>Metal purity<input value={form.metalPurity} onChange={e=>setForm({...form,metalPurity:e.target.value})} placeholder="e.g. 18K, 22K, 950"/></label>
+          <label>Gross weight (g)<input type="number" min="0" step="0.001" value={form.grossWeightG} onChange={e=>setForm({...form,grossWeightG:e.target.value})} placeholder="0.000"/></label>
+          <label>Net metal weight (g)<input type="number" min="0" step="0.001" value={form.metalWeightG} onChange={e=>setForm({...form,metalWeightG:e.target.value})} placeholder="0.000"/></label>
+          <label>Ring size / length<input value={form.ringSize} onChange={e=>setForm({...form,ringSize:e.target.value})} placeholder="e.g. US 7 / 18 in"/></label>
+          <label>Setting style<input value={form.settingStyle} onChange={e=>setForm({...form,settingStyle:e.target.value})} placeholder="e.g. Prong / Halo / Bezel"/></label>
+          <label>Hallmark / stamp<input value={form.hallmark} onChange={e=>setForm({...form,hallmark:e.target.value})} placeholder="e.g. 750"/></label>
+        </>}
+        <label>Gemstone species<input value={form.gemstoneSpecies} onChange={e=>setForm({...form,gemstoneSpecies:e.target.value})} placeholder={form.itemType==="jewellery"?"Center stone species (optional)":"e.g. Corundum"}/></label>
         <label>Variety<input value={form.variety} onChange={e=>setForm({...form,variety:e.target.value})} placeholder="e.g. Sapphire"/></label>
         <label>Colour<input value={form.colour} onChange={e=>setForm({...form,colour:e.target.value})} placeholder="e.g. Blue"/></label>
         <label>Treatment<input value={form.treatment} onChange={e=>setForm({...form,treatment:e.target.value})} placeholder="Treatment / observations"/></label>

@@ -31,10 +31,18 @@ const LAST_ACTIVITY_KEY = "gemhouse_last_activity_at";
 
 const navGroups = [
   {
+    title: "BUSINESS OVERVIEW",
+    links: [
+      { label: "Overview", href: "/", icon: BarChart3 },
+    ],
+  },
+  {
     title: "INVENTORY & GEMOLOGY",
     links: [
-      { label: "Stock & Jewellery", href: "/", icon: Boxes },
+      { label: "Stock & Jewellery", href: "/inventory", icon: Boxes },
+      { label: "Gemology notebook", href: "/gemology", icon: Gem },
       { label: "Stock movements", href: "/stock-movements", icon: Activity },
+      { label: "Storage locations", href: "/locations", icon: Package },
       { label: "Gem certificates", href: "/certificates", icon: Award },
     ],
   },
@@ -52,14 +60,15 @@ const navGroups = [
     links: [
       { label: "Purchases", href: "/purchases", icon: ArrowDownLeft },
       { label: "Cashbook", href: "/cashbook", icon: Wallet },
-      { label: "Reports & Daily PDF", href: "/reports", icon: BarChart3 },
+      { label: "Reports & Daily PDF", href: "/reports", icon: TrendingUp },
       { label: "Activity log", href: "/activity", icon: ClipboardList },
     ],
   },
 ];
 
 function pageTitle(pathname: string): string {
-  if (pathname === "/") return "Stock & Jewellery";
+  if (pathname === "/") return "Business overview";
+  if (pathname === "/inventory") return "Stock & Jewellery";
   if (pathname.startsWith("/inventory/")) return "Item Dossier";
   if (pathname.startsWith("/contacts/")) return "Contact Ledger";
   if (pathname === "/contacts") return "Contacts & Ledgers";
@@ -157,7 +166,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const isActive = (href: string) => {
-    if (href === "/") return pathname === "/" || pathname.startsWith("/inventory/");
+    if (href === "/") return pathname === "/";
+    if (href === "/inventory") return pathname === "/inventory" || pathname.startsWith("/inventory/");
     return pathname === href || pathname.startsWith(href + "/");
   };
 

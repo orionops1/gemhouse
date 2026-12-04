@@ -236,7 +236,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Plus size={14} /> Quick Sale
             </Link>
             <Link href="/billing?new=1" className="secondary-button topbar-pos-btn">
-              <Receipt size={14} /> New Bill
+              <Receipt size={14} /> Quick Bill
             </Link>
             <span
               className="system-status"

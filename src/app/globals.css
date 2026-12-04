@@ -681,3 +681,12 @@ a.biz-metric-card:hover{border-color:#d5bbc1;transform:translateY(-1px)}
  .horizontal-nav-trigger{padding:0 7px;font-size:8px}
  .horizontal-nav-settings{padding:0 7px;font-size:8px}
 }
+
+
+/* Dashboard additions: separate market valuation and recent money movement */
+.biz-metrics-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+.biz-cashbook-panel{margin-bottom:14px}
+.biz-chart-bars i[style*="height: 0%"]{min-height:0}
+@media(max-width:1200px){.biz-metrics-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.biz-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.biz-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

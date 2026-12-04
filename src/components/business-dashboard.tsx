@@ -12,10 +12,11 @@ import { businessDate } from "@/lib/dates";
 
 type Metrics = {
   activeItemCount:number; totalPieces:number; totalWeightCt:number; stockValueLkr:number;
+  marketValuationLkr:number; marketValuationLkrCount:number; marketValuationNonLkrCount:number; marketValuationMissingCount:number;
   salesValueLkr:number; serviceInvoiceValueLkr:number; purchasesValueLkr:number; grossProfitLkr:number;
   productReceivablesLkr:number; serviceReceivablesLkr:number; receivablesLkr:number; payablesLkr:number;
   cashIncomeLkr:number; cashExpenseLkr:number; netCashLkr:number; thirdPartyItemCount:number;
-  averageProcessingYield:number; processingJobCount:number; processingQueueCount:number;
+  averageProcessingYield:number; completedProcessingJobCount:number; processingJobCount:number; processingQueueCount:number;
   todaySalesLkr:number; todayServiceInvoicesLkr:number; todayPurchasesLkr:number;
   todayCashInLkr:number; todayCashOutLkr:number; overdueInvoiceCount:number;
   missingCostCount:number; incompleteGemstoneCount:number;
@@ -25,7 +26,8 @@ type Movement={id:string;movementType:string;quantityChange:number;weightChangeC
 type RecentSale={invoiceNumber:string;soldAt:string;total:string;currency:string;paymentStatus?:string};
 type RecentPurchase={purchaseNumber:string;purchasedAt:string;total:string;currency:string;paymentStatus?:string};
 type Month={month:string;salesLkr:number;serviceInvoicesLkr:number;purchasesLkr:number;cashInLkr:number;cashOutLkr:number;netCashLkr:number};
-type DashboardPayload={today:string;metrics:Metrics;monthly:Month[];dueItems:DueItem[];recentMovements:Movement[];recentSales:RecentSale[];recentPurchases:RecentPurchase[];recentItems:{id:string;sku:string;name:string;itemType:string;weightCt:string|null;status:string;ownershipType:string}[]};
+type CashEntry={id:string;entryType:string;category:string;entryDate:string;description:string;amount:string;currency:string;amountLkr:number};
+type DashboardPayload={today:string;metrics:Metrics;monthly:Month[];dueItems:DueItem[];recentMovements:Movement[];recentSales:RecentSale[];recentPurchases:RecentPurchase[];recentItems:{id:string;sku:string;name:string;itemType:string;weightCt:string|null;status:string;ownershipType:string}[];recentCashEntries:CashEntry[]};
 type Setup={ready:boolean;databaseConfigured:boolean;authConfigured:boolean;ownerCreated:boolean};
 type Order={id:string;orderNumber:string;title:string;status:string;dueDate:string|null;customerName:string|null;quotedAmount:string|null;currency:string};
 type Job={id:string;jobNumber:string;jobType:string;status:string;startedAt:string|null;serviceLocation:string|null};
@@ -94,14 +96,15 @@ export function BusinessDashboard(){
 
  const m=data?.metrics;
  const today=data?.today||businessDate();
+ const marketValueLabel=m&&m.marketValuationLkrCount>0?money(m.marketValuationLkr):m&&m.marketValuationNonLkrCount>0?"Foreign currency only":"Not recorded";
+ const marketValueDetail=m?`${count(m.marketValuationLkrCount)} latest LKR valuations · ${count(m.marketValuationMissingCount)} active items without a market valuation${m.marketValuationNonLkrCount?` · ${count(m.marketValuationNonLkrCount)} foreign-currency valuations excluded`:""}`:"";
  const activeOrders=orders.filter(o=>!["completed","cancelled"].includes(o.status));
  const readyOrders=orders.filter(o=>o.status==="ready_for_collection");
  const overdueOrders=activeOrders.filter(o=>o.dueDate&&o.dueDate<today);
  const activeJobs=jobs.filter(j=>!["completed","cancelled"].includes(j.status));
- const overdueDocuments=(data?.dueItems||[]).filter(item=>item.dueDate<today);
  const maxBar=Math.max(1,...(data?.monthly||[]).flatMap(row=>[row.salesLkr,row.serviceInvoicesLkr,row.purchasesLkr]));
  const alerts=[
-  ...(overdueDocuments.length?[{title:"Customer invoices overdue",description:overdueDocuments.length+" invoices have passed their due date.",href:"/billing"}]:[]),
+  ...(m&&m.overdueInvoiceCount>0?[{title:"Customer invoices overdue",description:count(m.overdueInvoiceCount)+" invoices have passed their due date.",href:"/billing"}]:[]),
   ...(overdueOrders.length?[{title:"Customer orders overdue",description:overdueOrders.length+" active orders have passed their estimated-ready date.",href:"/orders"}]:[]),
   ...(m&&m.missingCostCount>0?[{title:"Stock missing recorded cost",description:count(m.missingCostCount)+" business-owned stock records have no acquisition cost.",href:"/inventory"}]:[]),
   ...(m&&m.incompleteGemstoneCount>0?[{title:"Gem records need completion",description:count(m.incompleteGemstoneCount)+" gemstone records are missing species, variety or colour details.",href:"/inventory"}]:[])
@@ -124,17 +127,18 @@ export function BusinessDashboard(){
    <div className="biz-section-heading"><div><span className="eyebrow">ASSETS & OUTSTANDING</span><h2>Business position</h2></div><Link href="/reports" className="biz-text-link">Detailed reports <ArrowRight size={14}/></Link></div>
    <div className="biz-metrics-grid">
     <MetricCard label="Inventory at recorded cost" value={money(m?.stockValueLkr||0)} detail={count(m?.activeItemCount||0)+" active stock records"} icon={<Gem size={18}/>} tone="burgundy" href="/reports"/>
+    <MetricCard label="Latest market valuations" value={marketValueLabel} detail={marketValueDetail} icon={<TrendingUp size={18}/>} tone="gold" href="/inventory"/>
     <MetricCard label="Product & service invoices" value={money((m?.salesValueLkr||0)+(m?.serviceInvoiceValueLkr||0))} detail={money(m?.grossProfitLkr||0)+" gross product profit"} icon={<TrendingUp size={18}/>} tone="gold" href="/sales"/>
     <MetricCard label="Customer receivables" value={money(m?.receivablesLkr||0)} detail={money(m?.productReceivablesLkr||0)+" product · "+money(m?.serviceReceivablesLkr||0)+" service"} icon={<ArrowDownLeft size={18}/>} tone="blue" href="/billing"/>
     <MetricCard label="Supplier payables" value={money(m?.payablesLkr||0)} detail="Outstanding purchase balances" icon={<ArrowUpRight size={18}/>} tone="rose" href="/purchases"/>
    </div>
    <div className="biz-secondary-metrics">
-    <MetricCard label="Stock quantity" value={count(m?.totalPieces||0)} detail={(m?.totalWeightCt||0).toLocaleString("en-LK",{maximumFractionDigits:3})+" ct recorded weight"} icon={<Boxes size={17}/>} href="/inventory"/>
+    <MetricCard label="Recorded inventory units" value={count(m?.totalPieces||0)} detail={(m?.totalWeightCt||0).toLocaleString("en-LK",{maximumFractionDigits:3})+" ct recorded gemstone weight"} icon={<Boxes size={17}/>} href="/inventory"/>
     <MetricCard label="Third-party holdings" value={count(m?.thirdPartyItemCount||0)} detail="Customer-owned and consignment stock" icon={<Package size={17}/>} href="/inventory"/>
     <MetricCard label="Net cashbook movement" value={money(m?.netCashLkr||0)} detail={money(m?.cashIncomeLkr||0)+" received · "+money(m?.cashExpenseLkr||0)+" paid"} icon={<Wallet size={17}/>} href="/cashbook"/>
-    <MetricCard label="Processing yield" value={m&&m.averageProcessingYield?m.averageProcessingYield.toFixed(2)+"%":"—"} detail={count(m?.processingJobCount||0)+" total processing jobs"} icon={<Activity size={17}/>} href="/orders"/>
+    <MetricCard label="Processing yield" value={m&&m.completedProcessingJobCount>0?m.averageProcessingYield.toFixed(2)+"%":"—"} detail={count(m?.completedProcessingJobCount||0)+" completed jobs with weight data"} icon={<Activity size={17}/>} href="/orders"/>
    </div>
-   <p className="biz-data-footnote">Net cashbook movement is recorded income less expenses, not a reconciled cash or bank balance. Inventory at cost is not a market valuation.</p>
+   <p className="biz-data-footnote">Inventory cost is not market value. The market figure uses each active, business-owned item’s latest LKR-denominated market valuation; foreign-currency valuations are excluded. Net cashbook movement is not a reconciled cash or bank balance.</p>
   </section>
 
   <section className="biz-section">
@@ -162,7 +166,7 @@ export function BusinessDashboard(){
     <div className="biz-panel-heading"><div><span className="eyebrow">PERFORMANCE</span><h2>Six-month trading trend</h2><p>Invoice and purchase values converted to LKR.</p></div><Link href="/reports">Reports <ArrowRight size={13}/></Link></div>
     <div className="biz-chart-legend"><span className="sales">Product sales</span><span className="services">Services</span><span className="purchases">Purchases</span></div>
     <div className="biz-chart">{(data?.monthly||[]).map(row=><div className="biz-chart-month" key={row.month}>
-     <div className="biz-chart-bars"><i className="sales" style={{height:Math.max(2,row.salesLkr/maxBar*100)+"%"}} title={"Sales "+money(row.salesLkr)}/><i className="services" style={{height:Math.max(2,row.serviceInvoicesLkr/maxBar*100)+"%"}} title={"Services "+money(row.serviceInvoicesLkr)}/><i className="purchases" style={{height:Math.max(2,row.purchasesLkr/maxBar*100)+"%"}} title={"Purchases "+money(row.purchasesLkr)}/></div><small>{monthLabel(row.month)}</small>
+     <div className="biz-chart-bars"><i className="sales" style={{height:row.salesLkr>0?Math.max(2,row.salesLkr/maxBar*100)+"%":"0%"}} title={"Sales "+money(row.salesLkr)}/><i className="services" style={{height:row.serviceInvoicesLkr>0?Math.max(2,row.serviceInvoicesLkr/maxBar*100)+"%":"0%"}} title={"Services "+money(row.serviceInvoicesLkr)}/><i className="purchases" style={{height:row.purchasesLkr>0?Math.max(2,row.purchasesLkr/maxBar*100)+"%":"0%"}} title={"Purchases "+money(row.purchasesLkr)}/></div><small>{monthLabel(row.month)}</small>
     </div>)}</div>
    </section>
 
@@ -193,6 +197,11 @@ export function BusinessDashboard(){
     {(data?.recentPurchases||[]).length===0?<div className="biz-empty"><ShoppingBag size={22}/><strong>No purchases recorded yet</strong><span>New stock acquisitions will appear here.</span></div>:<div className="biz-transaction-list">{data?.recentPurchases.map(row=><Link href="/purchases" className="biz-transaction-row" key={row.purchaseNumber}><span className="biz-transaction-icon expense"><ShoppingBag size={16}/></span><span><strong>{row.purchaseNumber}</strong><small>{dateLabel(row.purchasedAt)} · {nice(row.paymentStatus||"received")}</small></span><b>{new Intl.NumberFormat("en-LK",{style:"currency",currency:row.currency||"LKR",maximumFractionDigits:0}).format(Number(row.total))}</b></Link>)}</div>}
    </section>
   </div>
+
+  <section className="biz-panel biz-cashbook-panel">
+    <div className="biz-panel-heading"><div><span className="eyebrow">MONEY MOVEMENT</span><h2>Recent cashbook entries</h2><p>Recorded receipts and expenses, shown at their stored LKR exchange rate.</p></div><Link href="/cashbook">Open cashbook <ArrowRight size={13}/></Link></div>
+    {(data?.recentCashEntries||[]).length===0?<div className="biz-empty"><Wallet size={22}/><strong>No cashbook entries recorded</strong><span>Customer receipts and business expenses will appear here.</span></div>:<div className="biz-transaction-list">{data?.recentCashEntries.map(row=><Link href="/cashbook" className="biz-transaction-row" key={row.id}><span className={"biz-transaction-icon "+(row.entryType==="income"?"income":"expense")}>{row.entryType==="income"?<ArrowUpRight size={16}/>:<ArrowDownLeft size={16}/>}</span><span><strong>{row.description}</strong><small>{dateLabel(row.entryDate)} · {nice(row.category)} · {row.currency}</small></span><b className={row.entryType==="income"?"biz-positive":"biz-negative"}>{row.entryType==="income"?"+":"−"}{money(row.amountLkr)}</b></Link>)}</div>}
+  </section>
 
   <footer className="biz-footer"><span>GEMHOUSE · BUSINESS OVERVIEW</span><span>Figures are generated from saved business records. Inventory values are cost-based, and cashbook movement is not a bank reconciliation.</span></footer>
  </main>;

@@ -36,11 +36,10 @@ const navGroups = [
     links: [{ label: "Business overview", href: "/", icon: BarChart3 }],
   },
   {
-    title: "INVENTORY & GEMOLOGY",
-    label: "Inventory & Gemology",
+    title: "INVENTORY & CERTIFICATES",
+    label: "Inventory & Certificates",
     links: [
       { label: "Stock & Jewellery", href: "/inventory", icon: Boxes },
-      { label: "Gemology notebook", href: "/gemology", icon: Gem },
       { label: "Stock movements", href: "/stock-movements", icon: Activity },
       { label: "Storage locations", href: "/locations", icon: Package },
       { label: "Gem certificates", href: "/certificates", icon: Award },
@@ -81,7 +80,6 @@ function pageTitle(pathname: string): string {
   if (pathname === "/cashbook") return "Cashbook";
   if (pathname === "/locations") return "Locations";
   if (pathname === "/stock-movements") return "Stock movements";
-  if (pathname === "/gemology") return "Gemology notebook";
   if (pathname === "/certificates") return "Gem certificates";
   if (pathname === "/reports") return "Reports";
   if (pathname === "/activity") return "Activity log";

@@ -31,33 +31,28 @@ const LAST_ACTIVITY_KEY = "gemhouse_last_activity_at";
 
 const navGroups = [
   {
-    title: "INVENTORY",
+    title: "INVENTORY & GEMOLOGY",
     links: [
       { label: "Stock & Jewellery", href: "/", icon: Boxes },
       { label: "Stock movements", href: "/stock-movements", icon: Activity },
-    ],
-  },
-  {
-    title: "GEMOLOGY",
-    links: [
       { label: "Gem certificates", href: "/certificates", icon: Award },
     ],
   },
   {
-    title: "SALES & BILLING",
+    title: "SALES & CUSTOMERS",
     links: [
       { label: "Product sales", href: "/sales", icon: ArrowUpRight },
       { label: "Invoices & Quotes", href: "/billing", icon: FileText },
       { label: "Job orders", href: "/orders", icon: ClipboardList },
-      { label: "Purchases", href: "/purchases", icon: ArrowDownLeft },
-      { label: "Cashbook", href: "/cashbook", icon: Wallet },
       { label: "Contacts & Ledgers", href: "/contacts", icon: Users },
     ],
   },
   {
-    title: "REPORTS & LOGS",
+    title: "FINANCE & BUSINESS",
     links: [
-      { label: "Reports", href: "/reports", icon: BarChart3 },
+      { label: "Purchases", href: "/purchases", icon: ArrowDownLeft },
+      { label: "Cashbook", href: "/cashbook", icon: Wallet },
+      { label: "Reports & Daily PDF", href: "/reports", icon: BarChart3 },
       { label: "Activity log", href: "/activity", icon: ClipboardList },
     ],
   },

@@ -47,7 +47,7 @@ The current void action remains a full stock reversal and requires the goods to 
 
 A linked individual gemstone is now automatically reserved when mounted into a jewellery inventory record. The same linked gemstone cannot be mounted in a second piece, and an item that is not an available individual gemstone cannot be selected as a linked component.
 
-When the component is unmounted, Gemhouse releases it back to available stock only when the mount-generated reservation is still present and no other mount remains. Manual reservations are not automatically released. The Sales API also rejects a standalone sale of a gemstone while that gemstone is linked to a jewellery piece.
+When the component is unmounted, Gemhouse releases it back to available stock only when the mount-generated reservation is still present and no other mount remains. Manual reservations are not automatically released. The Sales API also rejects a standalone sale of a gemstone while that gemstone is linked to a jewellery piece. Archiving either the linked gemstone or a jewellery item that still has mounted components is blocked until the composition is resolved.
 
 The current jewellery component model is still not a complete bill of materials or assembly/disassembly engine. Selling a finished jewellery piece does not yet automatically consume all linked component stock, roll component cost into the jewellery asset or preserve a full assembly-cost ledger. Treat full component accounting as a priority follow-up.
 

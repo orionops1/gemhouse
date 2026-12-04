@@ -28,11 +28,17 @@ const schema=z.object({
  exchangeRateToLkr:z.coerce.number().finite().positive().max(100000000).default(1),
  discount:z.coerce.number().finite().min(0).max(100000000000).default(0),
  taxRate:z.coerce.number().finite().min(0).max(100).default(0),
+ amountReceived:z.coerce.number().finite().min(0).max(100000000000).default(0),
+ paymentMethod:z.enum(["cash","bank_transfer","card","cheque","other"]).default("cash"),
+ paymentReference:optionalText(160),
  terms:optionalText(2000),notes:optionalText(3000),
  lines:z.array(lineSchema).min(1).max(100)
 }).strict().superRefine((value,ctx)=>{
  if(value.dueDate&&value.dueDate<value.issueDate){
   ctx.addIssue({code:"custom",path:["dueDate"],message:"Due date cannot be before issue date."});
+ }
+ if(value.documentType==="quotation"&&value.amountReceived>0){
+  ctx.addIssue({code:"custom",path:["amountReceived"],message:"A quotation cannot receive a payment."});
  }
 });
 const round2=(value:number)=>Math.round((value+Number.EPSILON)*100)/100;
@@ -105,7 +111,10 @@ export async function POST(request:Request){
    }
    const openingPayment=value.documentType==="invoice"&&order?Number(order.depositPaid):0;
    if(openingPayment>total+0.000001)throw new Error("billing_opening_deposit_exceeds_total");
-   const status=value.documentType==="quotation"?"sent":openingPayment>=total&&total>0?"paid":openingPayment>0?"partially_paid":"issued";
+   const paymentReceived=value.documentType==="invoice"?value.amountReceived:0;
+   if(openingPayment+paymentReceived>total+0.000001)throw new Error("payment_exceeds_balance");
+   const paidAtIssue=round2(openingPayment+paymentReceived);
+   const status=value.documentType==="quotation"?"sent":paidAtIssue>=total&&total>0?"paid":paidAtIssue>0?"partially_paid":"issued";
    const documentNumber=isAutoNumber(value.documentNumber)?await nextDocumentNumber(tx,owner.id,value.documentType==="quotation"?"QT":"SVC"):value.documentNumber!.trim();
    const [document]=await tx.insert(billingDocuments).values({
     userId:owner.id,customerId:value.customerId,customerOrderId:order?.id??null,
@@ -113,7 +122,7 @@ export async function POST(request:Request){
     issueDate:value.issueDate,dueDate:value.dueDate??null,currency:value.currency,
     exchangeRateToLkr:String(value.exchangeRateToLkr),subtotal:String(subtotal),
     discount:String(value.discount),taxRate:String(value.taxRate),taxAmount:String(taxAmount),
-    total:String(total),amountPaid:String(openingPayment),terms:value.terms??null,notes:value.notes??null,
+    total:String(total),amountPaid:String(paidAtIssue),terms:value.terms??null,notes:value.notes??null,
     updatedAt:new Date()
    }).returning();
    if(!document)throw new Error("billing_document_create_failed");
@@ -130,23 +139,41 @@ export async function POST(request:Request){
      notes:"Deposit carried forward from the existing customer order record.",isOpeningBalance:true
     });
    }
+   let payment=null as typeof billingPayments.$inferSelect|null;
+   if(paymentReceived>0){
+    const receiptNumber=await nextDocumentNumber(tx,owner.id,"RCT");
+    const [createdPayment]=await tx.insert(billingPayments).values({
+     userId:owner.id,documentId:document.id,receiptNumber,amount:String(paymentReceived),
+     currency:value.currency,paidAt:value.issueDate,paymentMethod:value.paymentMethod,
+     reference:value.paymentReference??null,notes:"Payment received when the quick bill was issued."
+    }).returning();
+    payment=createdPayment??null;
+    await tx.insert(cashEntries).values({
+     userId:owner.id,entryType:"income",category:"operating_income",entryDate:value.issueDate,
+     description:"Payment received on invoice "+documentNumber,amount:String(paymentReceived),
+     currency:value.currency,exchangeRateToLkr:String(value.exchangeRateToLkr),
+     contactId:value.customerId,paymentMethod:value.paymentMethod,
+     reference:value.paymentReference??receiptNumber,notes:"Receipt "+receiptNumber
+    });
+   }
    if(order){
     await tx.update(customerOrders).set({
-     quotedAmount:String(total),currency:value.currency,updatedAt:new Date()
+     quotedAmount:String(total),depositPaid:String(paidAtIssue),
+     currency:value.currency,updatedAt:new Date()
     }).where(and(eq(customerOrders.id,order.id),eq(customerOrders.userId,owner.id)));
    }
    await tx.insert(auditEvents).values({
     userId:owner.id,entityType:"billing_document",entityId:document.id,action:"created",
-    details:{documentNumber,documentType:value.documentType,total,currency:value.currency,customerId:value.customerId,customerOrderId:order?.id??null,openingPayment}
+    details:{documentNumber,documentType:value.documentType,total,currency:value.currency,customerId:value.customerId,customerOrderId:order?.id??null,openingPayment,paymentReceived,receiptNumber:payment?.receiptNumber??null}
    });
-   return {document,openingPayment};
+   return {document,openingPayment,payment};
   });
   return Response.json(result,{status:201});
  }catch(error){
   const message=error instanceof Error?error.message:"unknown_error";
   if(message.includes("billing_documents_user_number_unique"))return Response.json({error:"duplicate_document_number"},{status:409});
   const status=message==="billing_customer_not_found"||message==="billing_order_not_found"?404:
-   ["billing_order_customer_mismatch","billing_order_already_invoiced","billing_opening_deposit_exceeds_total"].includes(message)?409:500;
+   ["billing_order_customer_mismatch","billing_order_already_invoiced","billing_opening_deposit_exceeds_total","payment_exceeds_balance"].includes(message)?409:500;
   if(status===500)console.error("Billing document create failed:",error);
   return Response.json({error:status===500?"billing_document_create_failed":message},{status});
  }

@@ -1,9 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getTransactionalDb } from "@/lib/db/transaction";
-import { auditEvents, cashEntries, inventoryItems, purchaseLines, purchases, stockMovements } from "@/lib/db/schema";
+import { auditEvents, inventoryItems, purchaseLines, purchases, stockMovements } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
-import { businessDate } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 const schema = z.object({ action: z.literal("void"), reason: z.string().trim().max(500).optional() }).strict();
@@ -97,22 +96,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       }
 
       const paidAmount = Number(purchase.amountPaid ?? 0);
-      if (paidAmount > 0) {
-        await tx.insert(cashEntries).values({
-          userId: owner.id,
-          entryType: "income",
-          category: "gem_purchase",
-          entryDate: businessDate(),
-          description: `Supplier refund / reversal for voided purchase ${purchase.purchaseNumber}`,
-          amount: String(paidAmount),
-          currency: purchase.currency,
-          exchangeRateToLkr: purchase.exchangeRateToLkr,
-          contactId: purchase.supplierId,
-          purchaseId: purchase.id,
-          reference: purchase.purchaseNumber,
-          notes: parsed.data.reason ?? null,
-        });
-      }
+      // Do not assume the supplier has refunded money. Record any actual
+      // supplier refund as a separate cash movement when it is received.
 
       const [updated] = await tx
         .update(purchases)
@@ -127,7 +112,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         action: "voided",
         details: {
           purchaseNumber: purchase.purchaseNumber,
-          reversedPaidAmount: paidAmount,
+          paymentsRetainedForRefundReview: paidAmount,
           currency: purchase.currency,
           reason: parsed.data.reason ?? null,
         },

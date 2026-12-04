@@ -119,7 +119,12 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
     try {
       const response=await fetch(`/api/${mode}/${doc.id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"void"})});
       const body=await response.json();
-      if(!response.ok)throw new Error(body.error==="purchase_stock_already_used"?"Cannot void this purchase because some of its stock has already been sold or adjusted.":body.error||"Unable to void document.");
+      if(!response.ok)throw new Error(
+        body.error==="purchase_stock_already_used"?"Cannot void this purchase because some of its stock has already been sold or adjusted.":
+        body.error==="purchase_stock_has_subsequent_history"?"This stock has later movement history. Use a dedicated supplier-return or correction workflow instead of voiding the original purchase.":
+        body.error==="sale_stock_has_subsequent_history"?"This item has later stock movements. Reverse those movements first or use a dedicated customer-return workflow.":
+        body.error||"Unable to void document."
+      );
       setSelectedDocument(null);
       setNotice(`${label} voided and stock reversed. No cash refund was recorded; record any actual refund separately in Cashbook.`);
       await refresh();

@@ -12,7 +12,7 @@ import { businessDate } from "@/lib/dates";
 
 type Metrics = {
   activeItemCount:number; totalPieces:number; totalWeightCt:number; stockValueLkr:number;
-  marketValuationLkr:number; marketValuationLkrCount:number; marketValuationNonLkrCount:number;
+  marketValuationLkr:number; marketValuationLkrCount:number; marketValuationNonLkrCount:number; marketValuationMissingCount:number;
   salesValueLkr:number; serviceInvoiceValueLkr:number; purchasesValueLkr:number; grossProfitLkr:number;
   productReceivablesLkr:number; serviceReceivablesLkr:number; receivablesLkr:number; payablesLkr:number;
   cashIncomeLkr:number; cashExpenseLkr:number; netCashLkr:number; thirdPartyItemCount:number;
@@ -97,12 +97,11 @@ export function BusinessDashboard(){
  const m=data?.metrics;
  const today=data?.today||businessDate();
  const marketValueLabel=m&&m.marketValuationLkrCount>0?money(m.marketValuationLkr):m&&m.marketValuationNonLkrCount>0?"Foreign currency only":"Not recorded";
- const marketValueDetail=m?`${count(m.marketValuationLkrCount)} latest LKR valuation records${m.marketValuationNonLkrCount?` · ${count(m.marketValuationNonLkrCount)} foreign-currency records excluded`:""}`:"";
+ const marketValueDetail=m?`${count(m.marketValuationLkrCount)} latest LKR valuations · ${count(m.marketValuationMissingCount)} active items without a market valuation${m.marketValuationNonLkrCount?` · ${count(m.marketValuationNonLkrCount)} foreign-currency valuations excluded`:""}`:"";
  const activeOrders=orders.filter(o=>!["completed","cancelled"].includes(o.status));
  const readyOrders=orders.filter(o=>o.status==="ready_for_collection");
  const overdueOrders=activeOrders.filter(o=>o.dueDate&&o.dueDate<today);
  const activeJobs=jobs.filter(j=>!["completed","cancelled"].includes(j.status));
- const overdueDocuments=(data?.dueItems||[]).filter(item=>item.dueDate<today);
  const maxBar=Math.max(1,...(data?.monthly||[]).flatMap(row=>[row.salesLkr,row.serviceInvoicesLkr,row.purchasesLkr]));
  const alerts=[
   ...(m&&m.overdueInvoiceCount>0?[{title:"Customer invoices overdue",description:count(m.overdueInvoiceCount)+" invoices have passed their due date.",href:"/billing"}]:[]),
@@ -201,7 +200,7 @@ export function BusinessDashboard(){
 
   <section className="biz-panel biz-cashbook-panel">
     <div className="biz-panel-heading"><div><span className="eyebrow">MONEY MOVEMENT</span><h2>Recent cashbook entries</h2><p>Recorded receipts and expenses, shown at their stored LKR exchange rate.</p></div><Link href="/cashbook">Open cashbook <ArrowRight size={13}/></Link></div>
-    {(data?.recentCashEntries||[]).length===0?<div className="biz-empty"><Wallet size={22}/><strong>No cashbook entries recorded</strong><span>Customer receipts and business expenses will appear here.</span></div>:<div className="biz-transaction-list">{data?.recentCashEntries.map(row=><Link href="/cashbook" className="biz-transaction-row" key={row.id}><span className={"biz-transaction-icon "+(row.entryType==="income"?"income":"expense")}>{row.entryType==="income"?<ArrowUpRight size={16}/>:<ArrowDownLeft size={16}/>}</span><span><strong>{row.description}</strong><small>{dateLabel(row.entryDate)} · {nice(row.category)} · ${row.currency}</small></span><b className={row.entryType==="income"?"biz-positive":"biz-negative"}>{row.entryType==="income"?"+":"−"}{money(row.amountLkr)}</b></Link>)}</div>}
+    {(data?.recentCashEntries||[]).length===0?<div className="biz-empty"><Wallet size={22}/><strong>No cashbook entries recorded</strong><span>Customer receipts and business expenses will appear here.</span></div>:<div className="biz-transaction-list">{data?.recentCashEntries.map(row=><Link href="/cashbook" className="biz-transaction-row" key={row.id}><span className={"biz-transaction-icon "+(row.entryType==="income"?"income":"expense")}>{row.entryType==="income"?<ArrowUpRight size={16}/>:<ArrowDownLeft size={16}/>}</span><span><strong>{row.description}</strong><small>{dateLabel(row.entryDate)} · {nice(row.category)} · {row.currency}</small></span><b className={row.entryType==="income"?"biz-positive":"biz-negative"}>{row.entryType==="income"?"+":"−"}{money(row.amountLkr)}</b></Link>)}</div>}
   </section>
 
   <footer className="biz-footer"><span>GEMHOUSE · BUSINESS OVERVIEW</span><span>Figures are generated from saved business records. Inventory values are cost-based, and cashbook movement is not a bank reconciliation.</span></footer>

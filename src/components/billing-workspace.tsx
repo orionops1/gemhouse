@@ -208,10 +208,11 @@ export function BillingWorkspace(){
    }
    setShowCreate(false);setSelectedId(body.document.id);setSelectedReceipt(null);resetForm();
    setNotice(documentType==="quotation"
-     ?"Quotation created. No inventory was changed."
-     :amountReceivedValue>0
-      ?"Quick bill issued, payment recorded and receipt created. No inventory was changed."
-      ?"Quick bill issued. No inventory was changed.");await refresh();
+     ? "Quotation created. No inventory was changed."
+     : amountReceivedValue>0
+      ? "Quick bill issued, payment recorded and receipt created. No inventory was changed."
+      : "Quick bill issued. No inventory was changed.");
+    await refresh();
   }catch(e){setError(e instanceof Error?e.message:"Unable to create billing document.");}
   finally{setSaving(false);}
  }

@@ -40,7 +40,7 @@ See [docs/billing-system.md](docs/billing-system.md) for the billing workflow an
 4. Deploy to Vercel; the production build applies the versioned database migrations.
 5. Open the deployment and create the first owner account with the private setup key.
 
-See [docs/architecture.md](docs/architecture.md) and [docs/data-model.md](docs/data-model.md).
+See [docs/architecture.md](docs/architecture.md), [docs/data-model.md](docs/data-model.md), and the [Gemhouse system review and prioritised roadmap](docs/system-review-2026-12-04.md).
 
 ## Development
 

@@ -1,9 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getTransactionalDb } from "@/lib/db/transaction";
-import { auditEvents, cashEntries, inventoryItems, saleLines, sales, stockMovements } from "@/lib/db/schema";
+import { auditEvents, inventoryItems, saleLines, sales, stockMovements } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
-import { businessDate } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 const schema = z.object({ action: z.literal("void"), reason: z.string().trim().max(500).optional() }).strict();
@@ -93,22 +92,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       }
 
       const paidAmount = Number(sale.amountPaid ?? 0);
-      if (paidAmount > 0) {
-        await tx.insert(cashEntries).values({
-          userId: owner.id,
-          entryType: "expense",
-          category: "gem_sale",
-          entryDate: businessDate(),
-          description: `Reversal / refund for voided sale ${sale.invoiceNumber}`,
-          amount: String(paidAmount),
-          currency: sale.currency,
-          exchangeRateToLkr: sale.exchangeRateToLkr,
-          contactId: sale.customerId,
-          saleId: sale.id,
-          reference: sale.invoiceNumber,
-          notes: parsed.data.reason ?? null,
-        });
-      }
+      // Do not fabricate a refund when voiding the sale. Any actual customer
+      // refund is a separate cash movement and must be recorded when paid.
 
       const [updated] = await tx
         .update(sales)
@@ -123,7 +108,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         action: "voided",
         details: {
           invoiceNumber: sale.invoiceNumber,
-          reversedPaidAmount: paidAmount,
+          paymentsRetainedForRefundReview: paidAmount,
           currency: sale.currency,
           reason: parsed.data.reason ?? null,
         },

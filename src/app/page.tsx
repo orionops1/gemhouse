@@ -1,2 +1,2 @@
-import { InventoryDashboard } from "@/components/inventory-dashboard";
-export default function HomePage(){return <InventoryDashboard/>;}
+import { BusinessDashboard } from "@/components/business-dashboard";
+export default function HomePage(){return <BusinessDashboard/>;}

@@ -1,11 +1,11 @@
 "use client";
 import {FormEvent,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
-import {ArrowLeft,ArrowRight,ClipboardList,Plus,RefreshCw,Search,ShieldCheck,ShoppingBag,ShoppingCart} from "lucide-react";
+import {ArrowLeft,ArrowRight,ClipboardList,MessageCircle,Plus,RefreshCw,Search,ShieldCheck,ShoppingBag,ShoppingCart} from "lucide-react";
 import {CustomerQuickAdd} from "@/components/customer-quick-add";
 
 type Mode="purchases"|"sales";
-type Contact={id:string;name:string;company:string|null;contactType:string};
+type Contact={id:string;name:string;company:string|null;phone?:string|null;contactType:string};
 type Item={id:string;sku:string;name:string;itemType:string;weightCt:string|null;quantity:number;unit:string;status:string;purchaseCostLkr:string|null;ownershipType:string};
 type Line={mode:"new"|"existing";itemId:string;sku:string;name:string;itemType:string;species:string;variety:string;colour:string;form:string;origin:string;weightCt:string;quantity:string;unitCost:string;unitPrice:string;notes:string};
 type Payment={id:string;receiptNumber:string;amount:string;currency:string;paidAt:string;paymentMethod:string;reference:string|null;notes:string|null};
@@ -54,6 +54,7 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
   const [paymentMethodChoice,setPaymentMethodChoice]=useState("cash");
   const [paymentReceiptNumber,setPaymentReceiptNumber]=useState(()=>documentNo("SUP-RCT"));
   const [selectedPayment,setSelectedPayment]=useState<Payment|null>(null);
+  const [whatsappUrl,setWhatsappUrl]=useState("");
 
   async function refresh() {
     setLoading(true);setError("");
@@ -87,6 +88,26 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
   const total=Math.max(0,isPurchase?subtotal+(Number(fees)||0):taxable+taxAmount);
   const paid=Number(amountPaid)||0;
   const setLine=(index:number,patch:Partial<Line>)=>setLines(all=>all.map((l,i)=>i===index?{...l,...patch}:l));
+  function shareSaleWhatsApp(doc:Document) {
+    const customer=contacts.find(c=>c.id===doc.customerId);
+    const rawPhone=customer?.phone||"";
+    const digits=rawPhone.replace(/\D/g,"");
+    const phone=!digits?"":rawPhone.trim().startsWith("+")?digits:digits.startsWith("00")?digits.slice(2):digits.startsWith("0")?"94"+digits.slice(1):digits.length===9?"94"+digits:digits;
+    const brand=profile?.businessName||"Disanayake Gem Studio";
+    const balance=Math.max(0,Number(doc.total)-Number(doc.amountPaid));
+    const itemLines=doc.lines.slice(0,4).map(l=>`• ${l.name} (${l.sku}) — ${money(l.lineTotal,doc.currency)}`).join("\n");
+    const text=[
+      "Hello "+(customer?.name||"there")+",",
+      "Invoice "+(doc.invoiceNumber||"")+" from "+brand+".",
+      itemLines,
+      "Total: "+money(doc.total,doc.currency)+".",
+      "Paid: "+money(doc.amountPaid,doc.currency)+". Balance: "+money(balance,doc.currency)+".",
+      doc.dueDate?"Due date: "+doc.dueDate+".":"",
+      "Thank you,\n"+brand+(profile?.phone?" · "+profile.phone:"")
+    ].filter(Boolean).join("\n");
+    const base=phone.length>=8&&phone.length<=15?"https://wa.me/"+phone:"https://wa.me/";
+    setWhatsappUrl(base+"?text="+encodeURIComponent(text));
+  }
   function openPayment(doc:Document) {
     setPaymentDocument(doc);
     setPaymentAmount(String(Math.max(0,Number(doc.total)-Number(doc.amountPaid))));
@@ -174,7 +195,7 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
     <section className="commerce-panel"><div className="commerce-toolbar"><div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={isPurchase?"Search purchase number or reference…":"Search invoice number or reference…"}/></div><span className="record-count">{shown.length} RECORDS</span></div>
       {loading?<div className="table-state"><span className="loader"/> Loading ledger…</div>:shown.length===0?<div className="dossier-empty"><ClipboardList size={25}/><h3>{documents.length===0?(isPurchase?"No purchases recorded yet":"No sales recorded yet"):"No matching records"}</h3><p>{isPurchase?"Record a gemstone purchase to create your acquisition history and update stock automatically.":"Create an invoice for an available stone or parcel. Stock and payments will be updated together."}</p><button className="primary-button" onClick={()=>{reset();setShowForm(true);}}><Plus size={15}/> {isPurchase?"Record first purchase":"Create first invoice"}</button></div>:
       <div className="commerce-table-wrap"><table className="commerce-table"><thead><tr><th>REFERENCE</th><th>DATE</th><th>{isPurchase?"SUPPLIER":"CUSTOMER"}</th><th>ITEMS</th><th>TOTAL</th><th>PAID</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>
-        {shown.map(d=><tr key={d.id} className="commerce-clickable-row" onClick={()=>setSelectedDocument(d)}><td><button type="button" className="commerce-document-open" onClick={e=>{e.stopPropagation();setSelectedDocument(d);}}>{d.purchaseNumber||d.invoiceNumber}</button><small>{d.reference||"—"}</small></td><td>{new Date(d.purchasedAt||d.soldAt||"").toLocaleDateString("en-LK")}</td><td>{contacts.find(c=>c.id===(isPurchase?d.supplierId:d.customerId))?.name||"—"}</td><td>{d.lines?.length||0} lines</td><td className="commerce-money">{money(d.total,d.currency)}</td><td>{money(d.amountPaid,d.currency)}</td><td><span className={"commerce-status "+(d.status==="void"?"void":d.paymentStatus)}>{d.status==="void"?"Void":cap(d.paymentStatus)}</span></td><td>{d.status==="void"?<span className="commerce-paid-label">Voided</span>:Number(d.total)>Number(d.amountPaid)?<button type="button" className="commerce-payment-action" onClick={e=>{e.stopPropagation();openPayment(d);}}>Record payment</button>:<span className="commerce-paid-label">Settled</span>}</td></tr>)}
+        {shown.map(d=><tr key={d.id} className="commerce-clickable-row" onClick={()=>{setWhatsappUrl("");setSelectedDocument(d);}}><td><button type="button" className="commerce-document-open" onClick={e=>{e.stopPropagation();setWhatsappUrl("");setSelectedDocument(d);}}>{d.purchaseNumber||d.invoiceNumber}</button><small>{d.reference||"—"}</small></td><td>{new Date(d.purchasedAt||d.soldAt||"").toLocaleDateString("en-LK")}</td><td>{contacts.find(c=>c.id===(isPurchase?d.supplierId:d.customerId))?.name||"—"}</td><td>{d.lines?.length||0} lines</td><td className="commerce-money">{money(d.total,d.currency)}</td><td>{money(d.amountPaid,d.currency)}</td><td><span className={"commerce-status "+(d.status==="void"?"void":d.paymentStatus)}>{d.status==="void"?"Void":cap(d.paymentStatus)}</span></td><td>{d.status==="void"?<span className="commerce-paid-label">Voided</span>:Number(d.total)>Number(d.amountPaid)?<button type="button" className="commerce-payment-action" onClick={e=>{e.stopPropagation();openPayment(d);}}>Record payment</button>:<span className="commerce-paid-label">Settled</span>}</td></tr>)}
       </tbody></table></div>}
     </section>
     <footer className="dossier-footer"><span>DISANAYAKE GEM STUDIO · {isPurchase?"PURCHASE LEDGER":"SALES LEDGER"}</span><span>Amounts are shown in document currency unless stated otherwise</span></footer>
@@ -189,7 +210,8 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
         <div className="billing-payments-table"><table className="commerce-table"><thead><tr><th>RECEIPT</th><th>DATE</th><th>METHOD</th><th>AMOUNT</th><th>VOUCHER</th></tr></thead><tbody>{selectedDocument.payments.map(payment=><tr key={payment.id}><td><strong>{payment.receiptNumber}</strong></td><td>{payment.paidAt}</td><td>{cap(payment.paymentMethod)}</td><td>{money(payment.amount,payment.currency)}</td><td><button className="commerce-payment-action" onClick={()=>setSelectedPayment(payment)}>View / print</button></td></tr>)}</tbody></table></div>
       </section>}
 
-      <div className="modal-actions">{!isPurchase&&<a className="secondary-button" href={"/billing?search="+encodeURIComponent(selectedDocument.invoiceNumber||"")}>Open customer invoice</a>}{selectedDocument.status!=="void"&&<button type="button" className="secondary-button" disabled={saving} onClick={()=>void voidDocument(selectedDocument)}>Void & reverse stock</button>}<span className="commerce-modal-spacer"/>{selectedDocument.status!=="void"&&Number(selectedDocument.total)>Number(selectedDocument.amountPaid)&&<button type="button" className="primary-button" onClick={()=>{const doc=selectedDocument;setSelectedDocument(null);openPayment(doc);}}>Record payment</button>}<button type="button" className="secondary-button" onClick={()=>setSelectedDocument(null)}>Close</button></div>
+      {whatsappUrl&&<div className="order-created-link" style={{margin:"12px 0"}}><MessageCircle size={16}/><strong>WhatsApp message ready:</strong><a className="order-action primary" href={whatsappUrl} target="_blank" rel="noreferrer">Open WhatsApp to review and send</a></div>}
+      <div className="modal-actions">{!isPurchase&&<><a className="secondary-button" href={"/billing?search="+encodeURIComponent(selectedDocument.invoiceNumber||"")}>Open customer invoice</a><button type="button" className="secondary-button" onClick={()=>shareSaleWhatsApp(selectedDocument)}><MessageCircle size={14}/> Prepare WhatsApp</button></>}{selectedDocument.status!=="void"&&<button type="button" className="secondary-button" disabled={saving} onClick={()=>void voidDocument(selectedDocument)}>Void & reverse stock</button>}<span className="commerce-modal-spacer"/>{selectedDocument.status!=="void"&&Number(selectedDocument.total)>Number(selectedDocument.amountPaid)&&<button type="button" className="primary-button" onClick={()=>{const doc=selectedDocument;setSelectedDocument(null);openPayment(doc);}}>Record payment</button>}<button type="button" className="secondary-button" onClick={()=>setSelectedDocument(null)}>Close</button></div>
     </section></div>}
     {selectedPayment&&selectedDocument&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setSelectedPayment(null);}}><section className="item-modal billing-detail-modal" role="dialog" aria-modal="true">
       <div className="billing-detail-actions"><button className="secondary-button" onClick={()=>setSelectedPayment(null)}>Back to document</button><button className="primary-button" onClick={()=>window.print()}>Print / Save PDF</button></div>

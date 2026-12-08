@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { ArrowLeft, Award, ExternalLink, Plus, Printer, QrCode, RefreshCw, Search, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowLeft, Award, ExternalLink, MessageCircle, Plus, Printer, QrCode, RefreshCw, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { businessDate } from "@/lib/dates";
 
 type InventoryItem = {
@@ -121,6 +121,8 @@ export function CertificatesWorkspace() {
   const [selected, setSelected] = useState<Certificate | null>(null);
   const [printLayout, setPrintLayout] = useState<"memo" | "report">("memo");
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
+  const [whatsappUrl, setWhatsappUrl] = useState<string>("");
+  const [whatsappPhone, setWhatsappPhone] = useState<string>("");
 
   async function refresh() {
     setLoading(true);
@@ -272,6 +274,36 @@ export function CertificatesWorkspace() {
   }
 
   const businessName = profile?.businessName || "DISANAYAKE GEM STUDIO";
+
+  function normalizeWhatsApp(value: string) {
+    const digits = value.replace(/\D/g, "");
+    if (!digits) return "";
+    if (value.trim().startsWith("+")) return digits;
+    if (digits.startsWith("00")) return digits.slice(2);
+    if (digits.startsWith("0")) return "94" + digits.slice(1);
+    if (digits.length === 9) return "94" + digits;
+    return digits;
+  }
+
+  function shareCertWhatsApp(cert: Certificate, phoneOverride?: string) {
+    const phone = normalizeWhatsApp(phoneOverride ?? whatsappPhone);
+    const lines = [
+      `Gemstone Certificate — ${businessName}`,
+      `Certificate No: ${cert.certificateNumber}`,
+      `Date: ${cert.issueDate}`,
+      `Identification: ${cert.identification}`,
+      cert.weightCt ? `Weight: ${cert.weightCt} ct` : "",
+      cert.dimensionsMm ? `Dimensions: ${cert.dimensionsMm}` : "",
+      cert.shapeCut ? `Shape & Cut: ${cert.shapeCut}` : "",
+      cert.colour ? `Colour: ${cert.colour}` : "",
+      cert.refractiveIndex ? `Refractive Index (RI): ${cert.refractiveIndex}` : "",
+      cert.treatmentComments ? `Comments: ${cert.treatmentComments}` : "",
+      cert.verifyEnabled && cert.verifyUrl ? `Verify online: ${cert.verifyUrl}` : "",
+      `Thank you,\n${businessName}`,
+    ].filter(Boolean).join("\n");
+    const base = phone.length >= 8 && phone.length <= 15 ? `https://wa.me/${phone}` : "https://wa.me/";
+    setWhatsappUrl(`${base}?text=${encodeURIComponent(lines)}`);
+  }
 
   return (
     <main className="billing-page">
@@ -427,6 +459,7 @@ export function CertificatesWorkspace() {
               <button type="button" className={printLayout === "memo" ? "primary-button" : "secondary-button"} onClick={() => setPrintLayout("memo")}>Small Paper Memo Card</button>
               <button type="button" className={printLayout === "report" ? "primary-button" : "secondary-button"} onClick={() => setPrintLayout("report")}>Full A4 Report</button>
               <button type="button" className="secondary-button" onClick={() => window.print()}><Printer size={15} /> Print / Save PDF</button>
+              <button type="button" className="secondary-button" onClick={() => shareCertWhatsApp(selected)}><MessageCircle size={15} /> Prepare WhatsApp</button>
               {selected.verifyUrl && (
                 <a className="secondary-button" href={selected.verifyUrl} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Verify link</a>
               )}
@@ -435,6 +468,20 @@ export function CertificatesWorkspace() {
               </button>
               <button type="button" className="secondary-button" disabled={saving} onClick={() => void deleteCert(selected)}><Trash2 size={14} /></button>
             </div>
+            {whatsappUrl && (
+              <div className="order-created-link" style={{ margin: "0 24px 14px" }}>
+                <MessageCircle size={16} />
+                <strong>Certificate message ready:</strong>
+                <input
+                  type="text"
+                  value={whatsappPhone}
+                  onChange={(e) => { setWhatsappPhone(e.target.value); shareCertWhatsApp(selected, e.target.value); }}
+                  placeholder="Optional WhatsApp # (e.g. 0771234567)"
+                  style={{ height: 30, padding: "0 8px", borderRadius: 6, border: "1px solid #d5dcd8", fontSize: 11, maxWidth: 200 }}
+                />
+                <a className="order-action primary" href={whatsappUrl} target="_blank" rel="noreferrer">Open WhatsApp to send</a>
+              </div>
+            )}
 
             <div className="billing-print-sheet cert-print-sheet">
               {printLayout === "memo" ? (

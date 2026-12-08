@@ -258,18 +258,21 @@ export function BillingWorkspace(){
  }
  async function shareWhatsApp(document:Document){
   const phone=normalizeWhatsApp(document.customerPhone||"");
-  if(phone.length<8||phone.length>15){setError("Add a valid customer phone number before preparing a WhatsApp message.");return;}
   const balance=Math.max(0,Number(document.total)-Number(document.amountPaid));
+  const brand=profile?.businessName||"Disanayake Gem Studio";
+  const lineSummary=document.lines.slice(0,4).map(l=>`• ${l.description} (${fmt(l.lineTotal,document.currency)})`).join("\n");
   const text=[
    "Hello "+(document.customerName||"there")+",",
-   (document.documentType==="quotation"?"Quotation ":"Invoice ")+document.documentNumber+" from "+(profile?.businessName||"Disanayake Gem Studio")+".",
+   (document.documentType==="quotation"?"Quotation ":"Invoice ")+document.documentNumber+" from "+brand+".",
+   lineSummary,
    "Total: "+fmt(document.total,document.currency)+".",
    document.documentType==="invoice"?"Paid: "+fmt(document.amountPaid,document.currency)+". Balance: "+fmt(balance,document.currency)+".":"",
    document.dueDate?"Due date: "+document.dueDate+".":"",
    document.orderNumber?"Service order: "+document.orderNumber+".":"",
-   "Please contact us if you have any questions."
+   "Thank you,\n"+brand+(profile?.phone?" · "+profile.phone:"")
   ].filter(Boolean).join("\n");
-  setManualWhatsAppUrl("https://wa.me/"+phone+"?text="+encodeURIComponent(text));
+  const base=phone.length>=8&&phone.length<=15?"https://wa.me/"+phone:"https://wa.me/";
+  setManualWhatsAppUrl(base+"?text="+encodeURIComponent(text));
  }
  async function copyText(value:string){
   try{await navigator.clipboard.writeText(value);setNotice("Copied to clipboard.");}
@@ -388,6 +391,7 @@ export function BillingWorkspace(){
       {selected.source==="service"&&Number(selected.amountPaid)===0&&selected.status!=="void"&&<button className="secondary-button" disabled={saving} onClick={()=>void changeStatus(selected,"void")}>Void</button>}
      </>}
     </div>
+    {manualWhatsAppUrl&&<div className="order-created-link" style={{margin:"0 24px 14px"}}><MessageCircle size={16}/><strong>WhatsApp message ready:</strong><a className="order-action primary" href={manualWhatsAppUrl} target="_blank" rel="noreferrer">Open WhatsApp to review and send</a></div>}
     <div className="billing-print-sheet">
      {selectedReceipt?<div className="billing-document-paper">
       <div className="billing-paper-brand"><span className="billing-paper-mark">{(profile?.businessName||"D").slice(0,1).toUpperCase()}</span><div><strong>{profile?.businessName||"DISANAYAKE GEM STUDIO"}</strong><small>{profile?.registeredName||"GEM & JEWELLERY SERVICES"}</small>{profile?.address&&<small className="billing-seller-details">{profile.address}</small>}{(profile?.phone||profile?.email)&&<small className="billing-seller-details">{[profile.phone,profile.email].filter(Boolean).join(" · ")}</small>}</div><span className="billing-paper-kind">PAYMENT RECEIPT</span></div>

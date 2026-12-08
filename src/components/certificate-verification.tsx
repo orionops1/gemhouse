@@ -62,7 +62,7 @@ export function CertificateVerification({ token }: { token: string }) {
     <main className="tracking-page">
       <div className="tracking-brand">
         <span className="tracking-brand-mark"><Gem size={20} /></span>
-        <span>{data?.business.businessName || "GEMHOUSE"}</span>
+        <span>{data?.business.businessName || "DISANAYAKE GEM STUDIO"}</span>
       </div>
       <section className="tracking-card">
         {loading ? (
@@ -105,7 +105,7 @@ export function CertificateVerification({ token }: { token: string }) {
         )}
       </section>
       <footer className="tracking-footer">
-        Issued by {data?.business.businessName || "Gemhouse"}
+        Issued by {data?.business.businessName || "Disanayake Gem Studio"}
         {data?.business.phone ? ` · ${data.business.phone}` : ""}
         {data?.business.website ? ` · ${data.business.website}` : ""}
       </footer>

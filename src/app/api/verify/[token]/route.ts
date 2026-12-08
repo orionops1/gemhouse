@@ -70,7 +70,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
           photoBlobPath: undefined,
           photoUrl: cert.photoBlobPath ? `/api/verify/${encodeURIComponent(token)}/photo` : null,
         },
-        business: profile || { businessName: "Gemhouse", registeredName: null, address: null, phone: null, email: null, website: null },
+        business: profile || { businessName: "Disanayake Gem Studio", registeredName: null, address: null, phone: null, email: null, website: null },
       },
       {
         headers: {

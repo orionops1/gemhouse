@@ -60,13 +60,13 @@ export function InventoryDashboard(){
     }catch(error){setFormError(error instanceof Error?error.message:"Unable to save this item.");}
     finally{setSaving(false);}
   }
-  if(isPending||setup===null)return <div className="loading-screen"><span className="loading-mark"><Gem size={22}/></span><span>Opening Gemhouse…</span></div>;
+  if(isPending||setup===null)return <div className="loading-screen"><span className="loading-mark"><Gem size={22}/></span><span>Opening Disanayake Gem Studio…</span></div>;
   if(!setup.ready||!setup.ownerCreated||!session?.user)return <main className="welcome-screen"><div className="welcome-card">
-    <div className="brand-lockup"><span className="brand-mark"><Gem size={23}/></span><span><strong>GEMHOUSE</strong><small>INVENTORY MANAGEMENT</small></span></div>
+    <div className="brand-lockup"><span className="brand-mark"><Gem size={23}/></span><span><strong>DISANAYAKE GEM STUDIO</strong><small>INVENTORY &amp; POS</small></span></div>
     <span className="eyebrow">YOUR BUSINESS, IN ORDER</span><h1>Know what you have.<br/><em>Know where it is.</em></h1>
     <p>Manage individual gemstones, parcels, finished jewellery, precious metals, and stock held on behalf of customers.</p>
     {!setup.ready&&<div className="setup-inline"><ShieldCheck size={18}/><span>{!setup.databaseConfigured?"Connect Neon Postgres and add the authentication secret to activate your workspace.":"The workspace database is not ready yet. Check the Vercel environment and migrations."}</span></div>}
-    <a className="primary-button" href="/sign-in">{setup.ownerCreated?"Sign in to Gemhouse":"Configure your workspace"}<ArrowRight size={17}/></a>
+    <a className="primary-button" href="/sign-in">{setup.ownerCreated?"Sign in to Disanayake Gem Studio":"Configure your workspace"}<ArrowRight size={17}/></a>
     <div className="welcome-meta"><span>Private workspace</span><span>·</span><span>Designed for the gem trade</span></div>
   </div></main>;
   return (
@@ -104,7 +104,7 @@ export function InventoryDashboard(){
           <a href="/stock-movements" className="insight-card"><div className="insight-icon"><Activity size={18}/></div><div><h3>Stock movement register</h3><p>Review opening balances, purchases, sales, transfers, adjustments and processing custody events.</p><span className="coming-label">OPEN STOCK CONTROL <ArrowRight size={12}/></span></div></a>
           <a href="/certificates" className="insight-card"><div className="insight-icon"><Sparkles size={18}/></div><div><h3>Gem certificates &amp; memo cards</h3><p>Issue small paper memo cards and A4 identification reports with QR verification.</p><span className="coming-label">OPEN CERTIFICATES <ArrowRight size={12}/></span></div></a>
         </div>
-        <footer className="page-footer"><span>GEMHOUSE <b>·</b> INVENTORY MANAGEMENT</span><span>All values shown in Sri Lankan rupees (LKR)</span></footer>
+        <footer className="page-footer"><span>DISANAYAKE GEM STUDIO <b>·</b> INVENTORY &amp; POS</span><span>All values shown in Sri Lankan rupees (LKR)</span></footer>
       </div>
     {showAdd&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowAdd(false);}}><section className="item-modal" role="dialog" aria-modal="true" aria-labelledby="add-title">
       <div className="modal-heading"><div><span className="eyebrow">STOCK REGISTER</span><h2 id="add-title">Add inventory item</h2><p>Record the item and its ownership details.</p></div><button className="icon-button" onClick={()=>setShowAdd(false)} aria-label="Close dialog"><X size={20}/></button></div>

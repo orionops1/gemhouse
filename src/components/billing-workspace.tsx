@@ -262,7 +262,7 @@ export function BillingWorkspace(){
   const balance=Math.max(0,Number(document.total)-Number(document.amountPaid));
   const text=[
    "Hello "+(document.customerName||"there")+",",
-   (document.documentType==="quotation"?"Quotation ":"Invoice ")+document.documentNumber+" from Gemhouse.",
+   (document.documentType==="quotation"?"Quotation ":"Invoice ")+document.documentNumber+" from "+(profile?.businessName||"Disanayake Gem Studio")+".",
    "Total: "+fmt(document.total,document.currency)+".",
    document.documentType==="invoice"?"Paid: "+fmt(document.amountPaid,document.currency)+". Balance: "+fmt(balance,document.currency)+".":"",
    document.dueDate?"Due date: "+document.dueDate+".":"",
@@ -277,7 +277,7 @@ export function BillingWorkspace(){
  }
 
  return <main className="billing-page">
-  <div className="commerce-top"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Gemhouse overview</Link><span><ShieldCheck size={14}/> Private financial records</span></div>
+  <div className="commerce-top"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Disanayake Gem Studio</Link><span><ShieldCheck size={14}/> Private financial records</span></div>
   <header className="commerce-heading">
    <div className="commerce-icon"><Receipt size={23}/></div>
    <div><span className="eyebrow">PRODUCT SALES & MANUAL BILLING</span><h1>Billing & invoices</h1><p>Issue bills for non-stock items, gem-related charges and services, or view invoices created from stock sales.</p></div>
@@ -315,7 +315,7 @@ export function BillingWorkspace(){
      })}
     </tbody></table></div>}
   </section>
-  <footer className="dossier-footer"><span>GEMHOUSE · BILLING</span><span>Quick bills, quotations, product invoices and payment receipts</span></footer>
+  <footer className="dossier-footer"><span>DISANAYAKE GEM STUDIO · BILLING</span><span>Quick bills, quotations, product invoices and payment receipts</span></footer>
 
   {showCreate&&<div className="modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setShowCreate(false);}}>
    <section className="item-modal billing-create-modal" role="dialog" aria-modal="true">
@@ -390,7 +390,7 @@ export function BillingWorkspace(){
     </div>
     <div className="billing-print-sheet">
      {selectedReceipt?<div className="billing-document-paper">
-      <div className="billing-paper-brand"><span className="billing-paper-mark">G</span><div><strong>{profile?.businessName||"GEMHOUSE"}</strong><small>{profile?.registeredName||"GEM & JEWELLERY SERVICES"}</small>{profile?.address&&<small className="billing-seller-details">{profile.address}</small>}{(profile?.phone||profile?.email)&&<small className="billing-seller-details">{[profile.phone,profile.email].filter(Boolean).join(" · ")}</small>}</div><span className="billing-paper-kind">PAYMENT RECEIPT</span></div>
+      <div className="billing-paper-brand"><span className="billing-paper-mark">{(profile?.businessName||"D").slice(0,1).toUpperCase()}</span><div><strong>{profile?.businessName||"DISANAYAKE GEM STUDIO"}</strong><small>{profile?.registeredName||"GEM & JEWELLERY SERVICES"}</small>{profile?.address&&<small className="billing-seller-details">{profile.address}</small>}{(profile?.phone||profile?.email)&&<small className="billing-seller-details">{[profile.phone,profile.email].filter(Boolean).join(" · ")}</small>}</div><span className="billing-paper-kind">PAYMENT RECEIPT</span></div>
       <div className="billing-paper-meta"><div><span>RECEIPT NUMBER</span><strong>{selectedReceipt.receiptNumber}</strong><span>PAYMENT DATE</span><strong>{selectedReceipt.paidAt}</strong></div><div><span>RECEIVED FROM</span><strong>{selected.customerName}</strong><span>INVOICE</span><strong>{selected.documentNumber}</strong></div></div>
       <div className="billing-receipt-amount"><span>AMOUNT RECEIVED</span><strong>{fmt(selectedReceipt.amount,selectedReceipt.currency)}</strong></div>
       <div className="billing-paper-row"><span>Payment method</span><strong>{cap(selectedReceipt.paymentMethod)}</strong></div>
@@ -398,9 +398,9 @@ export function BillingWorkspace(){
       <div className="billing-paper-row"><span>Invoice total</span><strong>{fmt(selected.total,selected.currency)}</strong></div>
       
       {selectedReceipt.notes&&<p className="billing-paper-notes">{selectedReceipt.notes}</p>}
-      <footer><span>Received by {profile?.businessName||"Gemhouse"} · Please retain this receipt for your records.</span>{profile?.invoiceFooter&&<p>{profile.invoiceFooter}</p>}</footer>
+      <footer><span>Received by {profile?.businessName||"Disanayake Gem Studio"} · Please retain this receipt for your records.</span>{profile?.invoiceFooter&&<p>{profile.invoiceFooter}</p>}</footer>
      </div>:<div className="billing-document-paper">
-      <div className="billing-paper-brand"><span className="billing-paper-mark">{(profile?.businessName||"G").slice(0,1).toUpperCase()}</span><div><strong>{profile?.businessName||"GEMHOUSE"}</strong><small>{profile?.registeredName||"GEM & JEWELLERY"}</small>{profile?.address&&<small className="billing-seller-details">{profile.address}</small>}{(profile?.phone||profile?.email)&&<small className="billing-seller-details">{[profile.phone,profile.email].filter(Boolean).join(" · ")}</small>}</div><span className="billing-paper-kind">{selected.documentType==="quotation"?"QUOTATION":selected.source==="sale"?"PRODUCT INVOICE":"QUICK BILL"}</span></div>
+      <div className="billing-paper-brand"><span className="billing-paper-mark">{(profile?.businessName||"D").slice(0,1).toUpperCase()}</span><div><strong>{profile?.businessName||"DISANAYAKE GEM STUDIO"}</strong><small>{profile?.registeredName||"GEM & JEWELLERY"}</small>{profile?.address&&<small className="billing-seller-details">{profile.address}</small>}{(profile?.phone||profile?.email)&&<small className="billing-seller-details">{[profile.phone,profile.email].filter(Boolean).join(" · ")}</small>}</div><span className="billing-paper-kind">{selected.documentType==="quotation"?"QUOTATION":selected.source==="sale"?"PRODUCT INVOICE":"QUICK BILL"}</span></div>
       <div className="billing-paper-meta"><div><span>DOCUMENT NUMBER</span><strong>{selected.documentNumber}</strong><span>ISSUE DATE</span><strong>{selected.issueDate}</strong><span>DUE DATE</span><strong>{selected.dueDate||"On agreement"}</strong></div><div><span>BILL TO</span><strong>{selected.customerName}</strong>{selected.customerCompany&&<strong>{selected.customerCompany}</strong>}{selected.customerAddress&&<span>{selected.customerAddress}</span>}{selected.customerEmail&&<span>{selected.customerEmail}</span>}{selected.customerPhone&&<span>{selected.customerPhone}</span>}</div></div>
       {selected.orderNumber&&<div className="billing-paper-order"><span>SERVICE ORDER</span><strong>{selected.orderNumber} · {selected.orderTitle}</strong></div>}
       {selected.source==="sale"&&<div className="billing-paper-order"><span>SALE INVOICE</span><strong>Goods supplied and stock recorded against this invoice</strong></div>}
@@ -415,7 +415,7 @@ export function BillingWorkspace(){
       {selected.terms&&<div className="billing-paper-terms"><strong>TERMS</strong><p>{selected.terms}</p></div>}
       {selected.notes&&<div className="billing-paper-terms"><strong>NOTES</strong><p>{selected.notes}</p></div>}
       {selected.documentType==="quotation"&&<p className="billing-quotation-note">This quotation is subject to acceptance and confirmation of the final work scope.</p>}
-      <footer><span>{profile?.businessName||"GEMHOUSE"} · Customer copy · All amounts are in {selected.currency} unless stated otherwise.</span>{profile?.taxRegistrationNumber&&<small>Tax registration: {profile.taxRegistrationNumber}</small>}{profile?.businessRegistrationNumber&&<small>Business registration: {profile.businessRegistrationNumber}</small>}{profile?.invoiceFooter&&<p>{profile.invoiceFooter}</p>}</footer>
+      <footer><span>{profile?.businessName||"DISANAYAKE GEM STUDIO"} · Customer copy · All amounts are in {selected.currency} unless stated otherwise.</span>{profile?.taxRegistrationNumber&&<small>Tax registration: {profile.taxRegistrationNumber}</small>}{profile?.businessRegistrationNumber&&<small>Business registration: {profile.businessRegistrationNumber}</small>}{profile?.invoiceFooter&&<p>{profile.invoiceFooter}</p>}</footer>
      </div>}
     </div>
     {!selectedReceipt&&<div className="billing-payment-history">

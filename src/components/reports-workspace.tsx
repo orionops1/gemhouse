@@ -30,7 +30,7 @@ export function ReportsWorkspace(){
  const m=data.metrics;
  const peak=Math.max(1,...data.monthly.flatMap(x=>[x.salesLkr,x.serviceInvoicesLkr,x.purchasesLkr]));
  return <main className="reports-page">
-  <div className="commerce-top"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Gemhouse overview</Link><span><ShieldCheck size={14}/> Owner financial overview</span></div>
+  <div className="commerce-top"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Disanayake Gem Studio</Link><span><ShieldCheck size={14}/> Owner financial overview</span></div>
   <header className="commerce-heading"><div className="commerce-icon"><ChartNoAxesCombined size={23}/></div><div><span className="eyebrow">BUSINESS INTELLIGENCE</span><h1>Reports & overview</h1><p>Inventory position, cash performance, outstanding balances and processing results.</p></div><div className="reports-header-actions"><a className="secondary-button" href="/api/reports/daily-pdf"><FileDown size={15}/> Daily PDF</a><button className="secondary-button" disabled={sendingEmail} onClick={()=>void sendDailyEmail()}><Mail size={15}/> {sendingEmail?"Sending…":"Email PDF now"}</button><a className="secondary-button" href="/api/exports/inventory">Inventory CSV</a><button className="secondary-button" onClick={()=>window.location.assign("/api/exports/backup")}>Download full backup</button><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button></div></header>
   {emailNotice&&<div className="dossier-notice"><ShieldCheck size={15}/>{emailNotice}</div>}
   <div className="report-section-title"><h2>Inventory position</h2><span>Current active records</span></div>
@@ -62,6 +62,6 @@ export function ReportsWorkspace(){
   <section className="report-card"><div className="report-card-heading"><div><h3>Recently updated specimens</h3><p>Open a record to view its full gem dossier</p></div><Link href="/inventory" className="report-text-link">View inventory <ArrowRight size={13}/></Link></div>
    {data.recentItems.length===0?<p className="report-empty">Your inventory is waiting for its first record.</p>:<div className="report-recent-list">{data.recentItems.map(item=><Link href={"/inventory/"+item.id} key={item.id} className="report-recent-item"><span className="report-recent-stone"><Boxes size={15}/></span><span><strong>{item.name}</strong><small>{item.sku} · {cap(item.itemType)} · {cap(item.ownershipType)}</small></span><span className="report-recent-weight">{item.weightCt?item.weightCt+" ct":cap(item.status)}</span><ArrowRight size={14}/></Link>)}</div>}
   </section>
-  <footer className="dossier-footer"><span>GEMHOUSE · OWNER REPORTS</span><span>Report values are calculated from records you have entered; they are not independent appraisals.</span></footer>
+  <footer className="dossier-footer"><span>DISANAYAKE GEM STUDIO · OWNER REPORTS</span><span>Report values are calculated from records you have entered; they are not independent appraisals.</span></footer>
  </main>;
 }

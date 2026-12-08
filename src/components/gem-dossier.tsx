@@ -152,7 +152,7 @@ export function GemDossier({id}:{id:string}) {
   }
 
   if(loading) return <div className="dossier-loading"><span className="loader"/> Loading gem dossier…</div>;
-  if(error&&!data) return <main className="dossier-wrap"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Back to Gemhouse</Link><div className="dossier-error"><ShieldCheck size={22}/><h2>Unable to open this record</h2><p>{error}</p><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Try again</button></div></main>;
+  if(error&&!data) return <main className="dossier-wrap"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Back to Disanayake Gem Studio</Link><div className="dossier-error"><ShieldCheck size={22}/><h2>Unable to open this record</h2><p>{error}</p><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Try again</button></div></main>;
   if(!data) return null;
   const item=data.item;
   const tabs:Tab[]=["Details","Gemology","Valuations","Processing","History","Files"];
@@ -161,7 +161,7 @@ export function GemDossier({id}:{id:string}) {
   const testName:Record<string,string>={refractometer:"Refractometer",polariscope:"Polariscope",dichroscope:"Dichroscope",spectroscope:"Spectroscope",microscope:"Microscope",chelsea_filter:"Chelsea filter",uv_lamp:"UV lamp",hydrostatic_balance:"Hydrostatic balance",loupe:"Loupe",other:"Other"};
 
   return <main className="dossier-wrap">
-    <div className="dossier-topline"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Gemhouse</Link><span className="dossier-private"><ShieldCheck size={14}/> Private owner record</span></div>
+    <div className="dossier-topline"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Disanayake Gem Studio</Link><span className="dossier-private"><ShieldCheck size={14}/> Private owner record</span></div>
     <header className="dossier-header">
       <div className="dossier-stone-mark"><Gem size={27}/></div>
       <div className="dossier-title"><span className="eyebrow">GEM SPECIMEN DOSSIER · {item.sku}</span><h1>{item.name}</h1><p>{[item.gemstoneSpecies,item.variety,item.colour].filter(Boolean).join(" · ")||"Gemstone record"} <span>·</span> {label(item.form||item.itemType)}</p></div>
@@ -193,7 +193,7 @@ export function GemDossier({id}:{id:string}) {
       </div></section>
       <section className="dossier-card"><div className="dossier-card-title"><div><h2>Certificate reference</h2><p>External report & issued certificates</p></div><Link href={`/certificates?itemId=${item.id}`} className="secondary-button"><Plus size={14}/> Issue</Link></div><div className="dossier-stack">
         {field("Laboratory",item.certificateLab)}{field("Certificate number",item.certificateNumber)}{field("Certificate date",dateLabel(item.certificateDate))}{field("Status",label(item.certificateStatus))}
-        {data.certificates&&data.certificates.length>0&&<div className="dossier-linked-outputs"><b>Issued Gemhouse certificates</b>{data.certificates.map(c=><Link key={c.id} href={`/certificates?certId=${c.id}`}>{c.certificateNumber} · {c.identification}{c.weightCt?" · "+c.weightCt+" ct":""}</Link>)}</div>}
+        {data.certificates&&data.certificates.length>0&&<div className="dossier-linked-outputs"><b>Issued certificates</b>{data.certificates.map(c=><Link key={c.id} href={`/certificates?certId=${c.id}`}>{c.certificateNumber} · {c.identification}{c.weightCt?" · "+c.weightCt+" ct":""}</Link>)}</div>}
       </div></section>
       {item.itemType==="jewellery"&&<section className="dossier-card dossier-card-wide">
         <div className="dossier-card-title"><div><h2>Jewellery specifications & mounted stones</h2><p>Metalwork details and gemstones set into this piece</p></div><button type="button" className="primary-button" onClick={()=>{setMountForm({stoneItemId:"",stoneName:"",species:"",variety:"",colour:"",weightCt:"",quantity:"1",role:"center",reserveStone:true,notes:""});setShowMountStone(true);}}><Plus size={14}/> Mount stone</button></div>
@@ -255,7 +255,7 @@ export function GemDossier({id}:{id:string}) {
         <div className="dossier-file-meta"><strong>{file.fileName}</strong><span>{label(file.attachmentType)}{file.caption? " · "+file.caption:""}</span><button type="button" className="dossier-file-delete" onClick={()=>void deleteAttachment(file.id)}>Delete file</button></div>
       </article>)}</div>}
     </section>}
-    <footer className="dossier-footer"><span>GEMHOUSE · PRIVATE GEM DOSSIER</span><span>Data saved in your private workspace</span></footer>
+    <footer className="dossier-footer"><span>DISANAYAKE GEM STUDIO · PRIVATE GEM DOSSIER</span><span>Data saved in your private workspace</span></footer>
 
     {showMountStone&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowMountStone(false);}}><section className="item-modal dossier-modal" role="dialog" aria-modal="true"><div className="modal-heading"><div><span className="eyebrow">JEWELLERY MOUNTING</span><h2>Mount gemstone to {item.sku}</h2><p>Link an existing gemstone from inventory or record stone details manually.</p></div><button className="icon-button" onClick={()=>setShowMountStone(false)}>×</button></div><form className="item-form" onSubmit={e=>{e.preventDefault();void submit(`/api/inventory/${id}/stones`,{...mountForm,stoneItemId:mountForm.stoneItemId||undefined,weightCt:mountForm.weightCt?Number(mountForm.weightCt):undefined,quantity:Number(mountForm.quantity)},()=>setShowMountStone(false));}}><div className="form-grid">
       <label className="full-field">Link inventory stone (optional)<select value={mountForm.stoneItemId} onChange={e=>{const sid=e.target.value;const found=availableItems.find(a=>a.id===sid);setMountForm({...mountForm,stoneItemId:sid,stoneName:found?found.name:mountForm.stoneName,weightCt:found?.weightCt||mountForm.weightCt});}}><option value="">Enter stone manually</option>{availableItems.map(a=><option key={a.id} value={a.id}>{a.name} · {a.sku}{a.weightCt?" · "+a.weightCt+" ct":""}</option>)}</select></label>

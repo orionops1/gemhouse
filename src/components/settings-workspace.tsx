@@ -9,7 +9,7 @@ type Settings={
  website:string|null;invoiceFooter:string|null;
 };
 const empty:Settings={
- businessName:"Gemhouse",registeredName:"",businessRegistrationNumber:"",taxRegistrationNumber:"",
+ businessName:"Disanayake Gem Studio",registeredName:"",businessRegistrationNumber:"",taxRegistrationNumber:"",
  address:"",phone:"",email:"",website:"",invoiceFooter:"Thank you for your business."
 };
 
@@ -39,7 +39,7 @@ export function SettingsWorkspace(){
  }
  const update=(key:keyof Settings,value:string)=>setForm(current=>({...current,[key]:value}));
  return <main className="settings-page">
-  <div className="commerce-top"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Gemhouse overview</Link><span><ShieldCheck size={14}/> Owner-only configuration</span></div>
+  <div className="commerce-top"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Disanayake Gem Studio</Link><span><ShieldCheck size={14}/> Owner-only configuration</span></div>
   <header className="commerce-heading"><div className="commerce-icon"><Building2 size={23}/></div><div><span className="eyebrow">BUSINESS IDENTITY</span><h1>Business settings</h1><p>Manage the business details printed on customer invoices and receipts.</p></div></header>
   {notice&&<div className="dossier-notice"><ShieldCheck size={15}/>{notice}</div>}
   {error&&<div className="form-error commerce-error">{error}</div>}
@@ -60,6 +60,6 @@ export function SettingsWorkspace(){
     <div className="modal-actions"><button type="submit" className="primary-button" disabled={saving}>{saving?"Saving…":"Save business profile"}<Save size={15}/></button></div>
    </form>}
   </section>
-  <footer className="dossier-footer"><span>GEMHOUSE · BUSINESS SETTINGS</span><span>These details are private and appear only on your documents.</span></footer>
+  <footer className="dossier-footer"><span>DISANAYAKE GEM STUDIO · BUSINESS SETTINGS</span><span>These details are private and appear only on your documents.</span></footer>
  </main>;
 }

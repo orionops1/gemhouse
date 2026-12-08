@@ -35,7 +35,7 @@ export async function generateDailyReportPdf(userId: string) {
   ]);
 
   const profile = settingsRows[0];
-  const businessName = profile?.businessName || "Gemhouse";
+  const businessName = profile?.businessName || "Disanayake Gem Studio";
 
   const activeItems = items.filter((i) => ["in_stock", "reserved", "in_processing"].includes(i.status));
   const stockValueLkr = activeItems
@@ -133,7 +133,7 @@ export async function generateDailyReportPdf(userId: string) {
   const buffer = await bufferPromise;
   return {
     buffer,
-    filename: `gemhouse-daily-report-${date}.pdf`,
+    filename: `disanayake-gem-studio-daily-report-${date}.pdf`,
     date,
     businessName,
     profileEmail: profile?.email || null,

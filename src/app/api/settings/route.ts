@@ -20,7 +20,7 @@ const schema=z.object({
 }).strict();
 
 const defaults={
- businessName:"Gemhouse",registeredName:null,businessRegistrationNumber:null,
+ businessName:"Disanayake Gem Studio",registeredName:null,businessRegistrationNumber:null,
  taxRegistrationNumber:null,address:null,phone:null,email:null,website:null,
  invoiceFooter:"Thank you for your business."
 };

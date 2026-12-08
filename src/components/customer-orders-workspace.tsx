@@ -116,7 +116,7 @@ export function CustomerOrdersWorkspace(){
  async function copyText(value:string){try{await navigator.clipboard.writeText(value);setNotice("Copied to clipboard.");}catch{setError("Clipboard access was blocked by the browser.");}}
 
  return <main className="orders-page">
-  <div className="commerce-top"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Gemhouse overview</Link><span><ShieldCheck size={14}/> Owner-only operations</span></div>
+  <div className="commerce-top"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Disanayake Gem Studio</Link><span><ShieldCheck size={14}/> Owner-only operations</span></div>
   <header className="commerce-heading"><div className="commerce-icon"><ClipboardList size={23}/></div><div><span className="eyebrow">CUSTOMER SERVICE & WORKSHOP</span><h1>Orders & services</h1><p>Track stones sent for cutting, heat treatment, repairs and jewellery work from receipt to handover.</p></div>
    <div className="commerce-actions"><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button><button className="primary-button" onClick={()=>setShowCreate(true)}><Plus size={16}/> New order</button></div>
   </header>
@@ -169,7 +169,7 @@ export function CustomerOrdersWorkspace(){
     <button className="primary-button" disabled={saving}>{saving?"Saving…":"Save order update"}</button>
    </form></article>
   </section>}
-  <footer className="dossier-footer"><span>GEMHOUSE · CUSTOMER ORDERS</span><span>Customer links expose only customer-visible progress</span></footer>
+  <footer className="dossier-footer"><span>DISANAYAKE GEM STUDIO · CUSTOMER ORDERS</span><span>Customer links expose only customer-visible progress</span></footer>
 
   {showCreate&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowCreate(false);}}>
    <section className="item-modal order-modal" role="dialog" aria-modal="true">

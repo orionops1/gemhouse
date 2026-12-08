@@ -3,7 +3,7 @@ import { CertificateVerification } from "@/components/certificate-verification";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "Verify Gemstone Certificate | Gemhouse",
+  title: "Verify Gemstone Certificate | Disanayake Gem Studio",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

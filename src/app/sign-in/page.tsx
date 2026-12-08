@@ -32,7 +32,7 @@ export default function SignInPage(){
   const setupBlocked=!!setup&&!setup.ownerCreated&&!setup.setupKeyConfigured;
   return <main className="auth-screen">
     <section className="auth-panel">
-      <a className="brand-lockup" href="/"><span className="brand-mark"><Gem size={23}/></span><span><strong>GEMHOUSE</strong><small>INVENTORY MANAGEMENT</small></span></a>
+      <a className="brand-lockup" href="/"><span className="brand-mark"><Gem size={23}/></span><span><strong>DISANAYAKE GEM STUDIO</strong><small>INVENTORY &amp; POS</small></span></a>
       <div className="auth-copy"><span className="eyebrow">YOUR PRIVATE WORKSPACE</span><h1>{setup?.ownerCreated?"Welcome back.":"Set up your workspace."}</h1><p>{setup?.ownerCreated?"Sign in to manage your gemstone and jewellery inventory.":"Create the single owner account to begin managing your stock in one place."}</p></div>
       {idleLocked&&<div className="setup-message setup-warning" style={{marginTop:16,marginBottom:0}}><ShieldCheck size={19}/><div><strong>Workspace locked for security</strong><p>Your session was locked after 5 minutes of inactivity. Sign in again to unlock.</p></div></div>}
       {setup===null?<div className="setup-message">Checking workspace configuration…</div>:!ready?
@@ -49,6 +49,6 @@ export default function SignInPage(){
         </form>}
       <div className="auth-footnote"><ShieldCheck size={15}/> Private access. Only the workspace owner can sign in.</div>
     </section>
-    <aside className="auth-aside"><div className="auth-aside-grid"/><span className="eyebrow">BUILT FOR THE TRADE</span><h2>Every stone.<br/>Every detail.<br/><em>In its place.</em></h2><p>A clear record of what you own, what you hold for others, and where every item belongs.</p><div className="auth-aside-bottom">GEMHOUSE <span>·</span> SRI LANKA</div></aside>
+    <aside className="auth-aside"><div className="auth-aside-grid"/><span className="eyebrow">BUILT FOR THE TRADE</span><h2>Every stone.<br/>Every detail.<br/><em>In its place.</em></h2><p>A clear record of what you own, what you hold for others, and where every item belongs.</p><div className="auth-aside-bottom">DISANAYAKE GEM STUDIO <span>·</span> SRI LANKA</div></aside>
   </main>;
 }

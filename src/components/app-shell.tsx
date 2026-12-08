@@ -215,12 +215,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="main-panel">
         <header className="topbar">
           <div className="topbar-left">
-            <Link href="/" className="app-brand-lockup" aria-label="Gemhouse home">
+            <Link href="/" className="app-brand-lockup" aria-label="Disanayake Gem Studio home">
               <span className="brand-mark">
                 <Gem size={20} />
               </span>
               <span>
-                <strong>GEMHOUSE</strong>
+                <strong>DISANAYAKE GEM STUDIO</strong>
                 <small>GEM &amp; JEWELLERY WORKSPACE</small>
               </span>
             </Link>

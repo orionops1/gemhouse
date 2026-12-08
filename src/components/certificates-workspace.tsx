@@ -271,12 +271,12 @@ export function CertificatesWorkspace() {
     }
   }
 
-  const businessName = profile?.businessName || "GEMHOUSE";
+  const businessName = profile?.businessName || "DISANAYAKE GEM STUDIO";
 
   return (
     <main className="billing-page">
       <div className="commerce-top">
-        <Link href="/" className="dossier-back"><ArrowLeft size={16} /> Gemhouse overview</Link>
+        <Link href="/" className="dossier-back"><ArrowLeft size={16} /> Disanayake Gem Studio</Link>
         <span><ShieldCheck size={14} /> Gemological certificates & memo cards</span>
       </div>
 

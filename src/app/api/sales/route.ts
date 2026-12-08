@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
@@ -76,12 +77,13 @@ export async function POST(request:Request) {
         .where(and(eq(contacts.id,v.customerId),eq(contacts.userId,owner.id))).limit(1);
       if(!customer)throw new Error("sale_customer_not_found");
       const invoiceNumber=isAutoNumber(v.invoiceNumber)?await nextDocumentNumber(tx,owner.id,"INV"):v.invoiceNumber!.trim();
+      const saleReference=isAutoNumber(v.reference)?`${await nextDocumentNumber(tx,owner.id,"DGS")}-${randomBytes(2).toString("hex").toUpperCase()}`:v.reference!.trim();
       const [sale]=await tx.insert(sales).values({
         userId:owner.id,customerId:v.customerId,invoiceNumber,soldAt:v.soldAt,dueDate:v.dueDate??null,
         currency:v.currency,exchangeRateToLkr:String(v.exchangeRateToLkr),subtotal:String(subtotal),
         discount:String(v.discount),taxRate:String(v.taxRate),taxAmount:String(taxAmount),
         total:String(total),amountPaid:String(v.amountPaid),status:"completed",
-        paymentStatus,reference:v.reference??null,notes:v.notes??null
+        paymentStatus,reference:saleReference,notes:v.notes??null
       }).returning();
       if(!sale)throw new Error("sale_create_failed");
       const soldItems: {id:string;sku:string;weightCt:string|null;quantity:number}[]=[];

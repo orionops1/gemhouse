@@ -42,7 +42,7 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
   const [taxRate,setTaxRate]=useState("0");
   const [amountPaid,setAmountPaid]=useState("0");
   const [paymentMethod,setPaymentMethod]=useState("cash");
-  const [reference,setReference]=useState("");
+  const [reference,setReference]=useState(isPurchase?"":"AUTO");
   const [notes,setNotes]=useState("");
   const [lines,setLines]=useState<Line[]>([freshLine()]);
   const [submitting,setSubmitting]=useState(false);
@@ -55,6 +55,21 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
   const [paymentReceiptNumber,setPaymentReceiptNumber]=useState(()=>documentNo("SUP-RCT"));
   const [selectedPayment,setSelectedPayment]=useState<Payment|null>(null);
   const [whatsappUrl,setWhatsappUrl]=useState("");
+  const [verifyOpen,setVerifyOpen]=useState(false);
+  const [verifyQuery,setVerifyQuery]=useState("");
+  const [verifyLoading,setVerifyLoading]=useState(false);
+  const [verifyResult,setVerifyResult]=useState<{verified:boolean;query?:string;sale?:{id:string;invoiceNumber:string;reference:string|null;soldAt:string;currency:string;total:string;amountPaid:string;status:string;paymentStatus:string;customerName:string|null;customerPhone:string|null;lines:{id:string;sku:string;name:string;quantity:number;weightCt:string|null;lineTotal:string}[]}}|null>(null);
+
+  async function runVerifySale(e:FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if(!verifyQuery.trim())return;
+    setVerifyLoading(true);setVerifyResult(null);
+    try {
+      const r=await fetch(`/api/sales/verify?ref=${encodeURIComponent(verifyQuery.trim())}`,{cache:"no-store"});
+      const b=await r.json();
+      if(r.ok)setVerifyResult(b);
+    } finally {setVerifyLoading(false);}
+  }
 
   async function refresh() {
     setLoading(true);setError("");
@@ -143,7 +158,7 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
   }
   function reset() {
     setNumber(documentNo(isPurchase?"PUR":"INV"));setContactId("");setDate(today());setDueDate("");setCurrency("LKR");setFx("1");
-    setFees("0");setDiscount("0");setTaxRate("0");setAmountPaid("0");setPaymentMethod("cash");setReference("");setNotes("");setLines([freshLine()]);setShowCustomerAdd(false);setError("");
+    setFees("0");setDiscount("0");setTaxRate("0");setAmountPaid("0");setPaymentMethod("cash");setReference(isPurchase?"":"AUTO");setNotes("");setLines([freshLine()]);setShowCustomerAdd(false);setError("");
   }
 
   async function save(e:FormEvent<HTMLFormElement>) {
@@ -189,7 +204,7 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
 
   return <main className="commerce-page">
     <div className="commerce-top"><Link href="/" className="dossier-back"><ArrowLeft size={16}/> Disanayake Gem Studio</Link><span><ShieldCheck size={14}/> Private business ledger</span></div>
-    <header className="commerce-heading"><div className="commerce-icon">{isPurchase?<ShoppingBag size={23}/>:<ShoppingCart size={23}/>}</div><div><span className="eyebrow">{isPurchase?"STOCK ACQUISITION":"SALES LEDGER"}</span><h1>{isPurchase?"Purchases":"Sales & invoices"}</h1><p>{isPurchase?"Record each gem acquisition and automatically update stock and cost basis.":"Create invoices, track payments and reduce available gemstone stock safely."}</p></div><div className="commerce-actions"><button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button><button className="primary-button" onClick={()=>{reset();setShowForm(true);}}><Plus size={16}/> {isPurchase?"Record purchase":"Create sale"}</button></div></header>
+    <header className="commerce-heading"><div className="commerce-icon">{isPurchase?<ShoppingBag size={23}/>:<ShoppingCart size={23}/>}</div><div><span className="eyebrow">{isPurchase?"STOCK ACQUISITION":"SALES LEDGER"}</span><h1>{isPurchase?"Purchases":"Sales & invoices"}</h1><p>{isPurchase?"Record each gem acquisition and automatically update stock and cost basis.":"Create invoices, track payments and reduce available gemstone stock safely."}</p></div><div className="commerce-actions">{!isPurchase&&<button className="secondary-button" onClick={()=>{setVerifyQuery("");setVerifyResult(null);setVerifyOpen(true);}}><ShieldCheck size={15}/> Verify Sale Ref</button>}<button className="secondary-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button><button className="primary-button" onClick={()=>{reset();setShowForm(true);}}><Plus size={16}/> {isPurchase?"Record purchase":"Create sale"}</button></div></header>
     <div className="commerce-summary"><div><span>{isPurchase?"PURCHASE RECORDS":"SALES RECORDS"}</span><strong>{documents.filter(d=>d.status!=="void").length}</strong></div><div><span>{isPurchase?"PURCHASE VALUE · LKR":"SALES VALUE · LKR"}</span><strong>{money(documents.filter(d=>d.status!=="void").reduce((sum,d)=>sum+Number(d.total)*Number(d.exchangeRateToLkr||1),0))}</strong></div><div><span>OUTSTANDING BALANCE · LKR</span><strong>{money(documents.filter(d=>d.status!=="void").reduce((sum,d)=>sum+Math.max(0,Number(d.total)-Number(d.amountPaid))*Number(d.exchangeRateToLkr||1),0))}</strong></div><div><span>WORKSPACE</span><strong>Owner only</strong></div></div>
     {notice&&<div className="dossier-notice"><ShieldCheck size={15}/>{notice}</div>}{error&&<div className="form-error commerce-error">{error}</div>}
     <section className="commerce-panel"><div className="commerce-toolbar"><div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={isPurchase?"Search purchase number or reference…":"Search invoice number or reference…"}/></div><span className="record-count">{shown.length} RECORDS</span></div>
@@ -236,6 +251,36 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
       <label>Reference<input value={paymentReference} onChange={e=>setPaymentReference(e.target.value)}/></label>
     </div>{error&&<div className="form-error">{error}</div>}<div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setPaymentDocument(null)}>Cancel</button><button className="primary-button" disabled={saving}>{saving?"Saving…":"Save payment"}</button></div></form></section></div>}
 
+    {verifyOpen&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setVerifyOpen(false);}}><section className="item-modal register-modal" role="dialog" aria-modal="true">
+      <div className="modal-heading"><div><span className="eyebrow">SALE VERIFICATION</span><h2>Check customer complaint / reference</h2><p>Enter the unique reference number or invoice number to verify if the purchase is genuine.</p></div><button className="icon-button" onClick={()=>setVerifyOpen(false)}>×</button></div>
+      <form className="item-form" onSubmit={runVerifySale}>
+        <div className="form-grid">
+          <label className="full-field">Reference or Invoice Number *<input required value={verifyQuery} onChange={e=>setVerifyQuery(e.target.value)} placeholder="e.g. DGS-2026-0001-A4F2 or INV-2026-0001"/></label>
+        </div>
+        <div className="modal-actions" style={{marginTop:12}}><button type="button" className="secondary-button" onClick={()=>setVerifyOpen(false)}>Close</button><button type="submit" className="primary-button" disabled={verifyLoading}>{verifyLoading?"Checking…":"Verify purchase"}</button></div>
+      </form>
+      {verifyResult&&(
+        <div style={{padding:"0 25px 23px"}}>
+          {!verifyResult.verified||!verifyResult.sale?(
+            <div className="form-error"><strong>Not found:</strong> No sale matching <code>{verifyResult.query}</code> was found in your records.</div>
+          ):(
+            <div className="customer-quick-add-panel">
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
+                <strong style={{color:verifyResult.sale.status==="void"?"#a14c3d":"#244b3b"}}>{verifyResult.sale.status==="void"?"VOIDED / RETURNED SALE":"VERIFIED GENUINE PURCHASE"}</strong>
+                <span className={"commerce-status "+(verifyResult.sale.status==="void"?"void":verifyResult.sale.paymentStatus)}>{verifyResult.sale.status==="void"?"Void":cap(verifyResult.sale.paymentStatus)}</span>
+              </div>
+              <div style={{fontSize:11,lineHeight:1.7,color:"#34413b"}}>
+                <div><strong>Reference:</strong> {verifyResult.sale.reference||"—"} · <strong>Invoice:</strong> {verifyResult.sale.invoiceNumber}</div>
+                <div><strong>Date:</strong> {verifyResult.sale.soldAt} · <strong>Customer:</strong> {verifyResult.sale.customerName||"Walk-in"} {verifyResult.sale.customerPhone?`(${verifyResult.sale.customerPhone})`:""}</div>
+                <div><strong>Total:</strong> {money(verifyResult.sale.total,verifyResult.sale.currency)} · <strong>Paid:</strong> {money(verifyResult.sale.amountPaid,verifyResult.sale.currency)}</div>
+                <div style={{marginTop:6}}><strong>Items:</strong> {verifyResult.sale.lines.map(l=>`${l.name} (${l.sku}${l.weightCt?", "+l.weightCt+" ct":""})`).join(", ")}</div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </section></div>}
+
     {showForm&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowForm(false);}}><section className="item-modal commerce-modal" role="dialog" aria-modal="true">
       <div className="modal-heading"><div><span className="eyebrow">{isPurchase?"STOCK ACQUISITION":"SALES & RECEIVABLES"}</span><h2>{isPurchase?"Record a gem purchase":"Create a sales invoice"}</h2><p>{isPurchase?"Select existing stock or create a new specimen directly from the purchase.":"Select available items; stock will be checked again before the invoice is saved."}</p></div><button className="icon-button" onClick={()=>setShowForm(false)}>×</button></div>
       <form className="item-form" onSubmit={save}>
@@ -254,7 +299,7 @@ export function CommerceWorkspace({mode}:{mode:Mode}) {
           {isPurchase?<label>Additional fees<input type="number" min="0" step="0.01" value={fees} onChange={e=>setFees(e.target.value)}/></label>:<><label>Discount<input type="number" min="0" step="0.01" value={discount} onChange={e=>setDiscount(e.target.value)}/></label><label>Tax rate (%)<input type="number" min="0" max="100" step="0.001" value={taxRate} onChange={e=>setTaxRate(e.target.value)}/><small>Enter only the rate applicable to this sale.</small></label></>}
           <label>Amount paid<input type="number" min="0" step="0.01" value={amountPaid} onChange={e=>setAmountPaid(e.target.value)}/></label>
           <label>Payment method<select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)}><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label>
-          <label>External reference<input value={reference} onChange={e=>setReference(e.target.value)} placeholder="Receipt / bank / note reference"/></label>
+          <label>{isPurchase?"External reference":"Unique verification ref *"}<input value={reference} onChange={e=>setReference(e.target.value)} placeholder={isPurchase?"Receipt / bank / note reference":"AUTO (auto-generates unique ref)"}/></label>
           <label className="full-field">Document notes<textarea rows={2} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
         </div>
         <div className="commerce-lines-heading"><div><h3>{isPurchase?"Purchased stock":"Items sold"}</h3><p>{isPurchase?"A separate record is best for each identifiable stone or parcel.":"One line per specimen; parcels can be sold by partial carat weight."}</p></div><button type="button" className="secondary-button" onClick={()=>setLines(all=>[...all,freshLine()])}><Plus size={14}/> Add line</button></div>

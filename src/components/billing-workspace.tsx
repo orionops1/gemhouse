@@ -13,7 +13,7 @@ type Payment={id:string;receiptNumber:string;amount:string;currency:string;paidA
 type Document={
  id:string;source:"service"|"sale";customerId:string;customerOrderId:string|null;documentNumber:string;documentType:string;status:string;
  issueDate:string;dueDate:string|null;currency:string;exchangeRateToLkr:string;subtotal:string;discount:string;
- taxRate:string;taxAmount:string;total:string;amountPaid:string;convertedToInvoiceNumber:string|null;
+ taxRate:string;taxAmount:string;total:string;amountPaid:string;convertedToInvoiceNumber:string|null;reference?:string|null;
  terms:string|null;notes:string|null;customerName:string|null;customerCompany:string|null;customerPhone:string|null;
  customerEmail:string|null;customerAddress:string|null;orderNumber:string|null;orderTitle:string|null;
  orderType:string|null;lines:BillingLine[];payments:Payment[];
@@ -104,7 +104,7 @@ export function BillingWorkspace(){
      status:sale.status==="void"?"void":sale.paymentStatus==="paid"?"paid":sale.paymentStatus==="partial"?"partially_paid":"issued",
      issueDate:sale.soldAt,dueDate:sale.dueDate||null,currency:sale.currency,exchangeRateToLkr:sale.exchangeRateToLkr,
      subtotal:sale.subtotal,discount:sale.discount,taxRate:sale.taxRate||"0",taxAmount:sale.taxAmount||"0",
-     total:sale.total,amountPaid:sale.amountPaid,convertedToInvoiceNumber:null,terms:null,notes:sale.notes,
+     total:sale.total,amountPaid:sale.amountPaid,convertedToInvoiceNumber:null,reference:sale.reference||null,terms:null,notes:sale.notes,
      customerName:customer?.name||"Walk-in customer",customerCompany:customer?.company||null,
      customerPhone:customer?.phone||null,customerEmail:customer?.email||null,customerAddress:customer?.address||null,
      orderNumber:null,orderTitle:null,orderType:null,
@@ -146,7 +146,7 @@ export function BillingWorkspace(){
    filter==="overdue"&&isOverdue(document);
   const term=query.trim().toLowerCase();
   const matchesQuery=!term||[
-   document.documentNumber,document.customerName||"",document.customerCompany||"",document.customerPhone||"",
+   document.documentNumber,document.reference||"",document.customerName||"",document.customerCompany||"",document.customerPhone||"",
    document.orderNumber||"",document.orderTitle||"",...document.lines.map(line=>line.description)
   ].some(value=>value.toLowerCase().includes(term));
   return matchesFilter&&matchesQuery;
@@ -407,7 +407,7 @@ export function BillingWorkspace(){
       <div className="billing-paper-brand"><span className="billing-paper-mark">{(profile?.businessName||"D").slice(0,1).toUpperCase()}</span><div><strong>{profile?.businessName||"DISANAYAKE GEM STUDIO"}</strong><small>{profile?.registeredName||"GEM & JEWELLERY"}</small>{profile?.address&&<small className="billing-seller-details">{profile.address}</small>}{(profile?.phone||profile?.email)&&<small className="billing-seller-details">{[profile.phone,profile.email].filter(Boolean).join(" · ")}</small>}</div><span className="billing-paper-kind">{selected.documentType==="quotation"?"QUOTATION":selected.source==="sale"?"PRODUCT INVOICE":"QUICK BILL"}</span></div>
       <div className="billing-paper-meta"><div><span>DOCUMENT NUMBER</span><strong>{selected.documentNumber}</strong><span>ISSUE DATE</span><strong>{selected.issueDate}</strong><span>DUE DATE</span><strong>{selected.dueDate||"On agreement"}</strong></div><div><span>BILL TO</span><strong>{selected.customerName}</strong>{selected.customerCompany&&<strong>{selected.customerCompany}</strong>}{selected.customerAddress&&<span>{selected.customerAddress}</span>}{selected.customerEmail&&<span>{selected.customerEmail}</span>}{selected.customerPhone&&<span>{selected.customerPhone}</span>}</div></div>
       {selected.orderNumber&&<div className="billing-paper-order"><span>SERVICE ORDER</span><strong>{selected.orderNumber} · {selected.orderTitle}</strong></div>}
-      {selected.source==="sale"&&<div className="billing-paper-order"><span>SALE INVOICE</span><strong>Goods supplied and stock recorded against this invoice</strong></div>}
+      {selected.source==="sale"&&<div className="billing-paper-order"><span>SALE INVOICE</span><strong>{selected.reference?`Verification Ref: ${selected.reference} · `:""}Goods supplied and stock recorded against this invoice</strong></div>}
        {selected.source==="service"&&<div className="billing-paper-order"><span>MANUAL BILL</span><strong>Manually entered goods or services · No inventory items were deducted</strong></div>}
       <table className="billing-paper-table"><thead><tr><th>DESCRIPTION</th><th>QTY</th><th>UNIT</th><th>UNIT PRICE</th><th>AMOUNT</th></tr></thead><tbody>
        {selected.lines.map(line=><tr key={line.id}><td><strong>{line.description}</strong>{line.notes&&<small>{line.notes}</small>}</td><td>{Number(line.quantity).toLocaleString("en-LK",{maximumFractionDigits:3})}</td><td>{line.unit}</td><td>{fmt(line.unitPrice,selected.currency)}</td><td>{fmt(line.lineTotal,selected.currency)}</td></tr>)}

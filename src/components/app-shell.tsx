@@ -13,7 +13,6 @@ import {
   ChevronDown,
   ClipboardList,
   FileText,
-  Gem,
   Lock,
   LogOut,
   Package,
@@ -216,8 +215,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="topbar">
           <div className="topbar-left">
             <Link href="/" className="app-brand-lockup" aria-label="Disanayake Gem Studio home">
-              <span className="brand-mark">
-                <Gem size={20} />
+              <span className="brand-mark brand-mark-logo">
+                <img src="/assets/aistudio/Disanayake_-_logo_fed27c19.png" alt="Disanayake Gem Studio" className="brand-logo-img" />
               </span>
               <span>
                 <strong>DISANAYAKE GEM STUDIO</strong>

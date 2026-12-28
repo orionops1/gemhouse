@@ -693,3 +693,89 @@ a.biz-metric-card:hover{border-color:#d5bbc1;transform:translateY(-1px)}
 @media(max-width:1200px){.biz-metrics-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:900px){.biz-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.biz-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Disanayake Gem Studio brand logo marks */
+.brand-mark-logo,.loading-mark-logo,.billing-paper-logo{
+  background:#3c0d1c!important;
+  border:1px solid rgba(213,183,121,.45)!important;
+  padding:0!important;
+  overflow:hidden!important;
+}
+.brand-logo-img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  display:block;
+}
+.app-brand-lockup .brand-mark-logo{width:38px;height:38px;border-radius:9px}
+.welcome-card .brand-mark-logo,.auth-panel .brand-mark-logo{width:46px;height:46px;border-radius:11px}
+.loading-mark-logo{width:54px;height:54px;border-radius:14px}
+.tracking-brand-mark.brand-mark-logo{width:44px;height:44px;border-radius:11px}
+.auth-aside-logo{
+  width:136px;
+  height:136px;
+  object-fit:cover;
+  border-radius:18px;
+  border:1px solid rgba(213,183,121,.35);
+  box-shadow:0 18px 40px rgba(0,0,0,.32);
+  margin-bottom:26px;
+}
+.billing-paper-logo{width:52px;height:52px;border-radius:10px;flex:none}
+.cert-memo-brand-row{display:flex;align-items:center;gap:8px}
+.cert-memo-logo{width:28px;height:28px;object-fit:cover;border-radius:6px;border:1px solid rgba(213,183,121,.5);flex:none}
+
+/* Upgraded billing presets, actual/discounted pricing & savings */
+.billing-presets{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:0 0 14px;padding:10px 12px;border:1px solid #ebd9de;border-radius:10px;background:#fcf7f8}
+.billing-presets-label{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:800;letter-spacing:.08em;color:#6b1d2f;text-transform:uppercase;margin-right:4px}
+.billing-preset-btn{border:1px solid #e3cbd2;background:#fff;color:#4e1220;border-radius:20px;padding:5px 11px;font-size:10px;font-weight:700;transition:all .14s}
+.billing-preset-btn:hover{background:#6b1d2f;border-color:#6b1d2f;color:#fff}
+
+.billing-line-title-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.billing-line-head-right{display:flex;align-items:center;gap:12px}
+.billing-line-total-chip{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#2a0d15}
+.billing-strike{font-size:10px;color:#97a29b;text-decoration:line-through;font-weight:500}
+.billing-line-save-badge{display:inline-flex;align-items:center;gap:4px;background:#f8f1df;border:1px solid #e4cfa0;color:#7e5d20;border-radius:20px;padding:3px 8px;font-size:9px;font-weight:800}
+
+.billing-line-top-grid{display:grid;grid-template-columns:1.1fr 2fr 1.2fr;gap:10px;margin-bottom:10px}
+.billing-line-pricing-grid{display:grid;grid-template-columns:.65fr .75fr 1.1fr 1.25fr 1.1fr;gap:10px;align-items:start}
+.billing-line-top-grid label,.billing-line-pricing-grid label{display:grid;gap:6px;color:#78857b;font-size:9px;font-weight:700}
+.billing-line-top-grid input,.billing-line-top-grid select,.billing-line-pricing-grid input,.billing-line-pricing-grid select{width:100%;min-width:0;border:1px solid #dfe7e0;border-radius:7px;background:#fff;padding:8px 10px;color:#304136;font:inherit;font-size:11px;outline:none}
+.billing-line-top-grid input:focus,.billing-line-top-grid select:focus,.billing-line-pricing-grid input:focus,.billing-line-pricing-grid select:focus{border-color:#9e475c;box-shadow:0 0 0 3px #f6ebee}
+
+.billing-discount-combo{display:flex;gap:5px}
+.billing-discount-combo select{width:auto;min-width:62px;flex:none;border:1px solid #dfe7e0;border-radius:7px;background:#fff;padding:8px 7px;color:#304136;font:inherit;font-size:11px;outline:none}
+.billing-discount-combo input{flex:1;min-width:0;border:1px solid #dfe7e0;border-radius:7px;background:#fff;padding:8px 10px;color:#304136;font:inherit;font-size:11px;outline:none}
+.billing-discount-hint{color:#8c5a18;font-size:9px;font-weight:700;line-height:1.3}
+
+.billing-extras-grid{display:grid;grid-template-columns:1.25fr .95fr;gap:18px;margin-top:18px;padding-top:18px;border-top:1px solid #edf1ee;align-items:start}
+.billing-total-preview-side{width:100%;margin:0}
+.billing-discount-row{color:#8c5a18!important}
+.billing-discount-row strong{color:#8c5a18!important}
+.billing-savings-banner{margin:6px 0;padding:8px 10px;border-radius:7px;background:#fbf4e2;border:1px solid #e6d19f;color:#76561b!important;font-weight:800;display:flex;align-items:center;gap:6px}
+.billing-savings-banner strong{margin-left:auto;color:#76561b!important}
+.billing-due-row{border-top:1px solid #e4ebe5;margin-top:4px;padding-top:9px;color:#6b1d2f!important;font-weight:800}
+.billing-due-row strong{color:#6b1d2f!important}
+
+.billing-confirm-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 24px 14px;padding:12px 15px;border-radius:9px;background:#fff6f5;border:1px solid #ecc9c5;color:#7b2b26;font-size:11px;font-weight:700}
+.billing-confirm-actions{display:flex;gap:8px;flex:none}
+.billing-opening-note{margin-top:14px;padding:10px 13px;border-radius:8px;background:#fbf4e2;border:1px solid #e6d19f;color:#76561b;font-size:10px}
+
+.billing-paper-type-tag{display:inline-block;margin-left:7px;padding:2px 6px;border-radius:4px;background:#f7f2f3;border:1px solid #eadbe0;color:#6b1d2f;font-size:7.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle}
+.billing-muted-strike{color:#9ca7a0!important;text-decoration:line-through}
+.billing-discount-cell{color:#8c5a18!important;font-weight:700;white-space:nowrap}
+.billing-discount-pct{display:block;margin-top:2px;color:#76561b;font-size:8.5px;font-weight:700}
+.billing-paper-savings{padding:7px 9px!important;margin:6px 0;border-radius:6px;background:#fbf4e2;border:1px solid #e6d19f;color:#76561b!important;font-weight:800}
+.billing-paper-savings strong{color:#76561b!important}
+
+@media(max-width:860px){
+  .billing-line-top-grid{grid-template-columns:1fr 1fr}
+  .billing-line-top-grid .billing-line-description{grid-column:span 2}
+  .billing-line-pricing-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .billing-extras-grid{grid-template-columns:1fr}
+  .billing-confirm-bar{flex-direction:column;align-items:flex-start}
+}
+@media print{
+  .brand-mark-logo,.billing-paper-logo,.cert-memo-logo{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .billing-paper-type-tag,.billing-paper-savings{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+

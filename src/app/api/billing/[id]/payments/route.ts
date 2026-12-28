@@ -30,10 +30,11 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
    if(!document)throw new Error("billing_document_not_found");
    if(document.documentType!=="invoice")throw new Error("billing_invoice_required");
    if(["void","paid","rejected"].includes(document.status))throw new Error("billing_document_not_payable");
-   const paid=Number(document.amountPaid)+value.amount;
-   const total=Number(document.total);
-   if(paid>total+0.000001)throw new Error("payment_exceeds_balance");
-   const paymentStatus=paid>=total?"paid":"partially_paid";
+   const round2=(v:number)=>Math.round((v+Number.EPSILON)*100)/100;
+   const paid=round2(Number(document.amountPaid)+value.amount);
+   const total=round2(Number(document.total));
+   if(paid>total+0.005)throw new Error("payment_exceeds_balance");
+   const paymentStatus=paid>=total-0.005?"paid":"partially_paid";
    const receiptNumber=isAutoNumber(value.receiptNumber)?await nextDocumentNumber(tx,owner.id,"RCT"):value.receiptNumber!.trim();
    const [payment]=await tx.insert(billingPayments).values({
     userId:owner.id,documentId:document.id,receiptNumber,

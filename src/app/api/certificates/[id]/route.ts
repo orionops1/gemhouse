@@ -1,4 +1,4 @@
-import { del } from "@vercel/blob";
+import { del } from "@/lib/blob";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getTransactionalDb } from "@/lib/db/transaction";

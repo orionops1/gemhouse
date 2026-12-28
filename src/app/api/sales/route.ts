@@ -20,7 +20,7 @@ const lineSchema=z.object({
 }).strict();
 const schema=z.object({
   invoiceNumber:z.string().trim().max(50).optional(),
-  customerId:z.string().uuid(),
+  customerId:z.preprocess(v=>v===""||v===null?undefined:v,z.string().uuid().optional()),
   soldAt:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   dueDate:optionalDate,
   currency:z.enum(["LKR","USD","EUR","GBP","AED"]).default("LKR"),
@@ -73,13 +73,15 @@ export async function POST(request:Request) {
     const paymentStatus=v.amountPaid===0?"unpaid":v.amountPaid>=total?"paid":"partial";
 
     const result=await getTransactionalDb().transaction(async tx=>{
-      const [customer]=await tx.select({id:contacts.id}).from(contacts)
-        .where(and(eq(contacts.id,v.customerId),eq(contacts.userId,owner.id))).limit(1);
-      if(!customer)throw new Error("sale_customer_not_found");
+      if(v.customerId){
+        const [customer]=await tx.select({id:contacts.id}).from(contacts)
+          .where(and(eq(contacts.id,v.customerId),eq(contacts.userId,owner.id))).limit(1);
+        if(!customer)throw new Error("sale_customer_not_found");
+      }
       const invoiceNumber=isAutoNumber(v.invoiceNumber)?await nextDocumentNumber(tx,owner.id,"INV"):v.invoiceNumber!.trim();
       const saleReference=isAutoNumber(v.reference)?`${await nextDocumentNumber(tx,owner.id,"DGS")}-${randomBytes(2).toString("hex").toUpperCase()}`:v.reference!.trim();
       const [sale]=await tx.insert(sales).values({
-        userId:owner.id,customerId:v.customerId,invoiceNumber,soldAt:v.soldAt,dueDate:v.dueDate??null,
+        userId:owner.id,customerId:v.customerId??null,invoiceNumber,soldAt:v.soldAt,dueDate:v.dueDate??null,
         currency:v.currency,exchangeRateToLkr:String(v.exchangeRateToLkr),subtotal:String(subtotal),
         discount:String(v.discount),taxRate:String(v.taxRate),taxAmount:String(taxAmount),
         total:String(total),amountPaid:String(v.amountPaid),status:"completed",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Award, Gem, ShieldCheck } from "lucide-react";
+import { Award, ShieldCheck } from "lucide-react";
 
 type VerifiedCert = {
   certificate: {
@@ -61,7 +61,7 @@ export function CertificateVerification({ token }: { token: string }) {
   return (
     <main className="tracking-page">
       <div className="tracking-brand">
-        <span className="tracking-brand-mark"><Gem size={20} /></span>
+        <span className="tracking-brand-mark brand-mark-logo"><img src="/assets/aistudio/Disanayake_-_logo_fed27c19.png" alt="Disanayake Gem Studio" className="brand-logo-img"/></span>
         <span>{data?.business.businessName || "DISANAYAKE GEM STUDIO"}</span>
       </div>
       <section className="tracking-card">

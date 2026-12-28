@@ -15,7 +15,14 @@ const schema=z.object({
  address:optionalText(1000),
  phone:optionalText(60),
  email:z.preprocess(value=>value===""||value===null?null:value,z.string().trim().email().max(200).nullable()),
- website:z.preprocess(value=>value===""||value===null?null:value,z.string().trim().url().max(240).nullable()),
+ website:z.preprocess(value=>{
+  if(value===""||value===null||value===undefined)return null;
+  const trimmed=String(value).trim();
+  if(!trimmed)return null;
+  if(/^https?:\/\//i.test(trimmed))return trimmed;
+  if(/^[a-z][a-z0-9+.-]*:/i.test(trimmed))return trimmed;
+  return "https://"+trimmed;
+ },z.string().trim().url().max(240).refine(url=>/^https?:\/\//i.test(url),"Website must use http:// or https://").nullable()),
  invoiceFooter:optionalText(500)
 }).strict();
 

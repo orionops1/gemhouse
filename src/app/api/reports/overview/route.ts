@@ -87,7 +87,7 @@ export async function GET(request:Request) {
     const dueCutoff=plusDays(today,30);
     const allDueItems=[
       ...saleRows.filter(row=>row.dueDate&&row.dueDate<=dueCutoff&&Number(row.total)>Number(row.amountPaid)).map(row=>({kind:"product_invoice",number:row.invoiceNumber,dueDate:row.dueDate!,customerName:row.customerId?contactNames.get(row.customerId)??"Customer":"Walk-in customer",balanceLkr:toLkr(Number(row.total)-Number(row.amountPaid),row.exchangeRateToLkr),currency:row.currency})),
-      ...serviceInvoices.filter(row=>row.dueDate&&row.dueDate<=dueCutoff&&Number(row.total)>Number(row.amountPaid)).map(row=>({kind:"service_invoice",number:row.documentNumber,dueDate:row.dueDate!,customerName:contactNames.get(row.customerId)??"Customer",balanceLkr:toLkr(Number(row.total)-Number(row.amountPaid),row.exchangeRateToLkr),currency:row.currency}))
+      ...serviceInvoices.filter(row=>row.dueDate&&row.dueDate<=dueCutoff&&Number(row.total)>Number(row.amountPaid)).map(row=>({kind:"service_invoice",number:row.documentNumber,dueDate:row.dueDate!,customerName:row.customerId?contactNames.get(row.customerId)??"Walk-in customer":"Walk-in customer",balanceLkr:toLkr(Number(row.total)-Number(row.amountPaid),row.exchangeRateToLkr),currency:row.currency}))
     ].sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
     const overdueInvoiceCount=allDueItems.filter(row=>row.dueDate<today).length;
     const dueItems=allDueItems.slice(0,8);

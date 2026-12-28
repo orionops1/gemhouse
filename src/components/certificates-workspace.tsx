@@ -489,9 +489,12 @@ export function CertificatesWorkspace() {
                   <div className="cert-memo-pair">
                     <article className="cert-memo-card cert-memo-front">
                       <div className="cert-memo-header">
-                        <div>
-                          <strong>{businessName}</strong>
-                          <small>GEMSTONE MEMO CARD</small>
+                        <div className="cert-memo-brand-row">
+                          <img src="/assets/aistudio/Disanayake_-_logo_fed27c19.png" alt={businessName} className="cert-memo-logo" />
+                          <div>
+                            <strong>{businessName}</strong>
+                            <small>GEMSTONE MEMO CARD</small>
+                          </div>
                         </div>
                         <span>{selected.certificateNumber}</span>
                       </div>
@@ -543,7 +546,7 @@ export function CertificatesWorkspace() {
               ) : (
                 <div className="billing-document-paper cert-report-paper">
                   <div className="billing-paper-brand">
-                    <span className="billing-paper-mark">{businessName.slice(0, 1).toUpperCase()}</span>
+                    <span className="billing-paper-mark billing-paper-logo"><img src="/assets/aistudio/Disanayake_-_logo_fed27c19.png" alt={businessName} className="brand-logo-img" /></span>
                     <div>
                       <strong>{businessName}</strong>
                       <small>{profile?.registeredName || "GEMOLOGICAL IDENTIFICATION REPORT"}</small>

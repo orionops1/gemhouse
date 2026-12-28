@@ -27,6 +27,6 @@ export function decryptTrackingToken(payload:string) {
 }
 export function trackingUrl(request:Request,token:string) {
   const configured=process.env.NEXT_PUBLIC_APP_URL?.trim();
-  const origin=configured?configured.replace(/\/+$/,""):"https://gemhouse-chi.vercel.app";
+  const origin=configured?configured.replace(/\/+$/,""):new URL(request.url).origin;
   return origin+"/track/"+encodeURIComponent(token);
 }

@@ -4,7 +4,7 @@ import * as schema from "./schema";
 
 function createDatabase() {
   const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is not configured. Connect Neon Postgres to the Gemhouse Vercel project.");
+  if (!url) throw new Error("DATABASE_URL is not configured. Connect PostgreSQL and set DATABASE_URL.");
   return drizzle({client:neon(url),schema});
 }
 let database: ReturnType<typeof createDatabase> | null = null;

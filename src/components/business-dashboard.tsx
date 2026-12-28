@@ -82,13 +82,13 @@ export function BusinessDashboard(){
 
  useEffect(()=>{if(session?.user)void refresh(true);},[session?.user?.id]);
 
- if(isPending||setup===null)return <div className="loading-screen"><span className="loading-mark"><Gem size={22}/></span><span>Opening Gemhouse…</span></div>;
+ if(isPending||setup===null)return <div className="loading-screen"><span className="loading-mark loading-mark-logo"><img src="/assets/aistudio/Disanayake_-_logo_fed27c19.png" alt="Disanayake Gem Studio" className="brand-logo-img"/></span><span>Opening Disanayake Gem Studio…</span></div>;
  if(!setup.ready||!setup.ownerCreated||!session?.user)return <main className="welcome-screen"><div className="welcome-card">
-  <div className="brand-lockup"><span className="brand-mark"><Gem size={23}/></span><span><strong>GEMHOUSE</strong><small>GEM & JEWELLERY BUSINESS</small></span></div>
+  <div className="brand-lockup"><span className="brand-mark brand-mark-logo"><img src="/assets/aistudio/Disanayake_-_logo_fed27c19.png" alt="Disanayake Gem Studio" className="brand-logo-img"/></span><span><strong>DISANAYAKE GEM STUDIO</strong><small>GEM & JEWELLERY BUSINESS</small></span></div>
   <span className="eyebrow">YOUR BUSINESS, IN ORDER</span><h1>One view of<br/><em>your whole business.</em></h1>
   <p>Manage gemstones, jewellery, workshop activity, sales, customers and business finances in one private workspace.</p>
-  {!setup.ready&&<div className="setup-inline"><AlertTriangle size={18}/><span>{!setup.databaseConfigured?"Connect the business database and authentication settings to activate Gemhouse.":"The workspace database is not ready yet. Check the deployment configuration."}</span></div>}
-  <a className="primary-button" href="/sign-in">{setup.ownerCreated?"Sign in to Gemhouse":"Configure your workspace"}<ArrowRight size={17}/></a>
+  {!setup.ready&&<div className="setup-inline"><AlertTriangle size={18}/><span>{!setup.databaseConfigured?"Connect the business database and authentication settings to activate Disanayake Gem Studio.":"The workspace database is not ready yet. Check the deployment configuration."}</span></div>}
+  <a className="primary-button" href="/sign-in">{setup.ownerCreated?"Sign in to Disanayake Gem Studio":"Configure your workspace"}<ArrowRight size={17}/></a>
   <div className="welcome-meta"><span>Private owner workspace</span><span>·</span><span>Designed for the gem trade</span></div>
  </div></main>;
  if(loading)return <main className="biz-dashboard"><div className="biz-loading"><span className="loader"/>Preparing your business overview…</div></main>;
@@ -112,7 +112,7 @@ export function BusinessDashboard(){
 
  return <main className="biz-dashboard">
   <header className="biz-heading">
-   <div><span className="eyebrow">GEMHOUSE BUSINESS CONTROL CENTRE</span><h1>Business overview</h1><p>{dateLabel(today)} · Your inventory, trading, operations and financial position.</p></div>
+   <div><span className="eyebrow">DISANAYAKE GEM STUDIO · CONTROL CENTRE</span><h1>Business overview</h1><p>{dateLabel(today)} · Your inventory, trading, operations and financial position.</p></div>
    <div className="biz-heading-actions">
     <button className="secondary-button" onClick={()=>void refresh()} disabled={refreshing}><RefreshCw size={15} className={refreshing?"biz-spin":""}/> {refreshing?"Refreshing…":"Refresh"}</button>
     <Link className="secondary-button" href="/purchases?new=1"><Plus size={15}/> Record purchase</Link>
@@ -121,7 +121,7 @@ export function BusinessDashboard(){
   </header>
 
   {error&&<div className="biz-inline-warning"><AlertTriangle size={16}/>{error}</div>}
-  <div className="biz-trust-note"><span><CheckCircle2 size={16}/> Owner-only business overview</span><span>Stock values use recorded acquisition costs. Financial summaries reflect transactions entered in Gemhouse.</span></div>
+  <div className="biz-trust-note"><span><CheckCircle2 size={16}/> Owner-only business overview</span><span>Stock values use recorded acquisition costs. Financial summaries reflect transactions entered in Disanayake Gem Studio.</span></div>
 
   <section className="biz-section">
    <div className="biz-section-heading"><div><span className="eyebrow">ASSETS & OUTSTANDING</span><h2>Business position</h2></div><Link href="/reports" className="biz-text-link">Detailed reports <ArrowRight size={14}/></Link></div>
@@ -203,6 +203,6 @@ export function BusinessDashboard(){
     {(data?.recentCashEntries||[]).length===0?<div className="biz-empty"><Wallet size={22}/><strong>No cashbook entries recorded</strong><span>Customer receipts and business expenses will appear here.</span></div>:<div className="biz-transaction-list">{data?.recentCashEntries.map(row=><Link href="/cashbook" className="biz-transaction-row" key={row.id}><span className={"biz-transaction-icon "+(row.entryType==="income"?"income":"expense")}>{row.entryType==="income"?<ArrowUpRight size={16}/>:<ArrowDownLeft size={16}/>}</span><span><strong>{row.description}</strong><small>{dateLabel(row.entryDate)} · {nice(row.category)} · {row.currency}</small></span><b className={row.entryType==="income"?"biz-positive":"biz-negative"}>{row.entryType==="income"?"+":"−"}{money(row.amountLkr)}</b></Link>)}</div>}
   </section>
 
-  <footer className="biz-footer"><span>GEMHOUSE · BUSINESS OVERVIEW</span><span>Figures are generated from saved business records. Inventory values are cost-based, and cashbook movement is not a bank reconciliation.</span></footer>
+  <footer className="biz-footer"><span>DISANAYAKE GEM STUDIO · BUSINESS OVERVIEW</span><span>Figures are generated from saved business records. Inventory values are cost-based, and cashbook movement is not a bank reconciliation.</span></footer>
  </main>;
 }

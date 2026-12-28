@@ -1,6 +1,6 @@
 "use client";
 import { useEffect,useState } from "react";
-import { Gem,ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 type TrackingData={order:{orderNumber:string;orderType:string;title:string;status:string;receivedAt:string;dueDate:string|null};updates:{id:string;status:string;title:string;message:string;createdAt:string}[]};
 const nice=(v:string)=>v.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
 const date=(v:string)=>new Date(v).toLocaleDateString("en-LK",{day:"numeric",month:"long",year:"numeric"});
@@ -15,7 +15,7 @@ export function CustomerOrderTracking({token}:{token:string}){
   return ()=>{active=false;};
  },[token]);
  return <main className="tracking-page">
-  <div className="tracking-brand"><span className="tracking-brand-mark"><Gem size={20}/></span><span>DISANAYAKE GEM STUDIO</span></div>
+  <div className="tracking-brand"><span className="tracking-brand-mark brand-mark-logo"><img src="/assets/aistudio/Disanayake_-_logo_fed27c19.png" alt="Disanayake Gem Studio" className="brand-logo-img"/></span><span>DISANAYAKE GEM STUDIO</span></div>
   <section className="tracking-card">
    {loading?<div className="tracking-state"><span className="tracking-eyebrow">SECURE ORDER TRACKING</span><h1>Loading your order…</h1><p>Please wait while we retrieve the latest progress.</p></div>:
    missing||!data?<div className="tracking-state"><ShieldCheck size={27}/><h1>This tracking link is unavailable</h1><p>The link may have expired or been revoked. Please contact the business that received your order for an updated link.</p></div>:

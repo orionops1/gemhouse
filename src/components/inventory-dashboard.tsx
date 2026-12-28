@@ -60,12 +60,12 @@ export function InventoryDashboard(){
     }catch(error){setFormError(error instanceof Error?error.message:"Unable to save this item.");}
     finally{setSaving(false);}
   }
-  if(isPending||setup===null)return <div className="loading-screen"><span className="loading-mark"><Gem size={22}/></span><span>Opening Disanayake Gem Studio…</span></div>;
+  if(isPending||setup===null)return <div className="loading-screen"><span className="loading-mark loading-mark-logo"><img src="/assets/aistudio/Disanayake_-_logo_fed27c19.png" alt="Disanayake Gem Studio" className="brand-logo-img"/></span><span>Opening Disanayake Gem Studio…</span></div>;
   if(!setup.ready||!setup.ownerCreated||!session?.user)return <main className="welcome-screen"><div className="welcome-card">
-    <div className="brand-lockup"><span className="brand-mark"><Gem size={23}/></span><span><strong>DISANAYAKE GEM STUDIO</strong><small>INVENTORY &amp; POS</small></span></div>
+    <div className="brand-lockup"><span className="brand-mark brand-mark-logo"><img src="/assets/aistudio/Disanayake_-_logo_fed27c19.png" alt="Disanayake Gem Studio" className="brand-logo-img"/></span><span><strong>DISANAYAKE GEM STUDIO</strong><small>INVENTORY &amp; POS</small></span></div>
     <span className="eyebrow">YOUR BUSINESS, IN ORDER</span><h1>Know what you have.<br/><em>Know where it is.</em></h1>
     <p>Manage individual gemstones, parcels, finished jewellery, precious metals, and stock held on behalf of customers.</p>
-    {!setup.ready&&<div className="setup-inline"><ShieldCheck size={18}/><span>{!setup.databaseConfigured?"Connect Neon Postgres and add the authentication secret to activate your workspace.":"The workspace database is not ready yet. Check the Vercel environment and migrations."}</span></div>}
+    {!setup.ready&&<div className="setup-inline"><ShieldCheck size={18}/><span>{!setup.databaseConfigured?"Connect PostgreSQL and set the authentication secret to activate your workspace.":"The workspace database is not ready yet. Check the environment and migrations."}</span></div>}
     <a className="primary-button" href="/sign-in">{setup.ownerCreated?"Sign in to Disanayake Gem Studio":"Configure your workspace"}<ArrowRight size={17}/></a>
     <div className="welcome-meta"><span>Private workspace</span><span>·</span><span>Designed for the gem trade</span></div>
   </div></main>;

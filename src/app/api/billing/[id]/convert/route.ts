@@ -10,7 +10,11 @@ const schema=z.object({
  documentNumber:z.string().trim().max(60).optional(),
  issueDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
  dueDate:z.preprocess(value=>value===""||value===null?undefined:value,z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional())
-}).strict();
+}).strict().superRefine((value,ctx)=>{
+ if(value.dueDate&&value.dueDate<value.issueDate){
+  ctx.addIssue({code:"custom",path:["dueDate"],message:"Due date cannot be before issue date."});
+ }
+});
 
 export async function POST(request:Request,{params}:{params:Promise<{id:string}>}){
  const owner=await getOwner(request);
@@ -37,24 +41,29 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
     if(existing)throw new Error("billing_order_already_invoiced");
     order=found;
    }
-   const openingPayment=order?Number(order.depositPaid):0;
-   if(openingPayment>Number(quote.total)+0.000001)throw new Error("billing_opening_deposit_exceeds_total");
-   const status=openingPayment>=Number(quote.total)&&Number(quote.total)>0?"paid":openingPayment>0?"partially_paid":"issued";
+   const quoteTotal=Math.round((Number(quote.total)+Number.EPSILON)*100)/100;
+   const openingPayment=order?Math.round((Number(order.depositPaid)+Number.EPSILON)*100)/100:0;
+   if(openingPayment>quoteTotal+0.005)throw new Error("billing_opening_deposit_exceeds_total");
+   const status=quoteTotal===0||openingPayment>=quoteTotal-0.005?"paid":openingPayment>0?"partially_paid":"issued";
    const documentNumber=isAutoNumber(value.documentNumber)?await nextDocumentNumber(tx,owner.id,"SVC"):value.documentNumber!.trim();
    const [invoice]=await tx.insert(billingDocuments).values({
     userId:owner.id,customerId:quote.customerId,customerOrderId:quote.customerOrderId,
     documentNumber,documentType:"invoice",status,
     issueDate:value.issueDate,dueDate:value.dueDate??quote.dueDate,
     currency:quote.currency,exchangeRateToLkr:quote.exchangeRateToLkr,
-    subtotal:quote.subtotal,discount:quote.discount,taxRate:quote.taxRate,taxAmount:quote.taxAmount,
+    subtotal:quote.subtotal,grossSubtotal:quote.grossSubtotal??quote.subtotal,
+    totalLineDiscount:quote.totalLineDiscount,discountType:quote.discountType,discountValue:quote.discountValue,
+    discount:quote.discount,taxRate:quote.taxRate,taxAmount:quote.taxAmount,
     total:quote.total,amountPaid:String(openingPayment),terms:quote.terms,notes:quote.notes,updatedAt:new Date()
    }).returning();
    if(!invoice)throw new Error("billing_invoice_create_failed");
    const lines=await tx.select().from(billingLines)
     .where(and(eq(billingLines.userId,owner.id),eq(billingLines.documentId,quote.id)));
    if(lines.length)await tx.insert(billingLines).values(lines.map(line=>({
-    userId:owner.id,documentId:invoice.id,lineType:line.lineType,description:line.description,
-    quantity:line.quantity,unit:line.unit,unitPrice:line.unitPrice,lineTotal:line.lineTotal,notes:line.notes
+    userId:owner.id,documentId:invoice.id,itemId:line.itemId,lineType:line.lineType,description:line.description,
+    quantity:line.quantity,unit:line.unit,originalUnitPrice:line.originalUnitPrice??line.unitPrice,
+    discountType:line.discountType,discountValue:line.discountValue,discountAmount:line.discountAmount,
+    unitPrice:line.unitPrice,lineTotal:line.lineTotal,notes:line.notes
    })));
    if(openingPayment>0&&order){
     await tx.insert(billingPayments).values({

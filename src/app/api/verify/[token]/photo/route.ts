@@ -1,4 +1,4 @@
-import { get } from "@vercel/blob";
+import { get } from "@/lib/blob";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { gemCertificates } from "@/lib/db/schema";

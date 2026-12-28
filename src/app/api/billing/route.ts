@@ -14,6 +14,7 @@ import {
 } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
 import { isAutoNumber, nextDocumentNumber } from "@/lib/api/sequences";
+import { ensureBillingSchema } from "@/lib/db/ensure-billing-schema";
 
 export const dynamic = "force-dynamic";
 
@@ -158,6 +159,7 @@ export async function GET(request: Request) {
   const owner = await getOwner(request);
   if (!owner) return Response.json({ error: "unauthorized" }, { status: 401 });
   try {
+    await ensureBillingSchema();
     const db = getDb();
     const rows = await db
       .select({
@@ -262,6 +264,7 @@ export async function POST(request: Request) {
     const taxAmount = round2((taxable * value.taxRate) / 100);
     const total = round2(taxable + taxAmount);
 
+    await ensureBillingSchema();
     const result = await getTransactionalDb().transaction(async (tx) => {
       if (value.customerId) {
         const [customer] = await tx

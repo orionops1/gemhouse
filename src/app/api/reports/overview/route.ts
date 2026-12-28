@@ -22,7 +22,17 @@ export async function GET(request:Request) {
       db.select().from(cashEntries).where(eq(cashEntries.userId,owner.id)).orderBy(desc(cashEntries.entryDate),desc(cashEntries.createdAt)),
       db.select().from(processingJobs).where(eq(processingJobs.userId,owner.id)).orderBy(desc(processingJobs.createdAt)),
       db.select().from(itemValuations).where(eq(itemValuations.userId,owner.id)).orderBy(desc(itemValuations.valuationDate),desc(itemValuations.createdAt)),
-      db.select().from(billingDocuments).where(and(eq(billingDocuments.userId,owner.id),eq(billingDocuments.documentType,"invoice"),ne(billingDocuments.status,"void")))
+      db.select({
+        id: billingDocuments.id,
+        customerId: billingDocuments.customerId,
+        documentNumber: billingDocuments.documentNumber,
+        issueDate: billingDocuments.issueDate,
+        dueDate: billingDocuments.dueDate,
+        currency: billingDocuments.currency,
+        exchangeRateToLkr: billingDocuments.exchangeRateToLkr,
+        total: billingDocuments.total,
+        amountPaid: billingDocuments.amountPaid,
+      }).from(billingDocuments).where(and(eq(billingDocuments.userId,owner.id),eq(billingDocuments.documentType,"invoice"),ne(billingDocuments.status,"void")))
         .orderBy(desc(billingDocuments.issueDate)),
       db.select({id:contacts.id,name:contacts.name}).from(contacts).where(eq(contacts.userId,owner.id)),
       db.select({id:stockMovements.id,itemId:stockMovements.itemId,movementType:stockMovements.movementType,quantityChange:stockMovements.quantityChange,weightChangeCt:stockMovements.weightChangeCt,fromLocation:stockMovements.fromLocation,toLocation:stockMovements.toLocation,reference:stockMovements.reference,notes:stockMovements.notes,createdAt:stockMovements.createdAt,sku:inventoryItems.sku,itemName:inventoryItems.name,itemType:inventoryItems.itemType})

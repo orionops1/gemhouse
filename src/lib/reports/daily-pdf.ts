@@ -27,7 +27,12 @@ export async function generateDailyReportPdf(userId: string) {
     db.select().from(businessSettings).where(eq(businessSettings.userId, userId)).limit(1),
     db.select().from(inventoryItems).where(eq(inventoryItems.userId, userId)),
     db.select().from(sales).where(and(eq(sales.userId, userId), ne(sales.status, "void"))),
-    db.select().from(billingDocuments).where(and(eq(billingDocuments.userId, userId), eq(billingDocuments.documentType, "invoice"), ne(billingDocuments.status, "void"))),
+    db.select({
+      issueDate: billingDocuments.issueDate,
+      total: billingDocuments.total,
+      amountPaid: billingDocuments.amountPaid,
+      exchangeRateToLkr: billingDocuments.exchangeRateToLkr,
+    }).from(billingDocuments).where(and(eq(billingDocuments.userId, userId), eq(billingDocuments.documentType, "invoice"), ne(billingDocuments.status, "void"))),
     db.select().from(purchases).where(and(eq(purchases.userId, userId), ne(purchases.status, "void"))),
     db.select().from(cashEntries).where(eq(cashEntries.userId, userId)),
     db.select().from(customerOrders).where(eq(customerOrders.userId, userId)),

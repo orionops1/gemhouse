@@ -7,6 +7,7 @@ import {
   purchaseLines,purchasePayments,purchases,saleLines,salePayments,sales,stockMovements,whatsappMessages
 } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
+import { ensureBillingSchema } from "@/lib/db/ensure-billing-schema";
 
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -15,6 +16,7 @@ export async function GET(request:Request) {
   const owner=await getOwner(request);
   if(!owner)return Response.json({error:"unauthorized"},{status:401});
   try{
+    await ensureBillingSchema();
     const db=getDb();
     const [items,movements,contactRows,locationRows,valuations,tests,attachments,jobs,jobOutputs,purchaseRows,purchaseLineRows,purchasePaymentRows,saleRows,saleLineRows,salePaymentRows,billingRows,billingLineRows,billingPaymentRows,orderRows,orderUpdateRows,whatsappRows,settingRows,cashRows,auditRows,jewelleryStoneRows,certificateRows]=await Promise.all([
       db.select().from(inventoryItems).where(eq(inventoryItems.userId,owner.id)),

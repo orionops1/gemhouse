@@ -4,6 +4,7 @@ import { getTransactionalDb } from "@/lib/db/transaction";
 import { auditEvents,billingDocuments,billingLines,billingPayments,customerOrders } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
 import { isAutoNumber,nextDocumentNumber } from "@/lib/api/sequences";
+import { ensureBillingSchema } from "@/lib/db/ensure-billing-schema";
 
 export const dynamic="force-dynamic";
 const schema=z.object({
@@ -25,6 +26,7 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
   const parsed=schema.safeParse(await request.json());
   if(!parsed.success)return Response.json({error:"invalid_input",details:parsed.error.flatten()},{status:400});
   const value=parsed.data;
+  await ensureBillingSchema();
   const result=await getTransactionalDb().transaction(async tx=>{
    const [quote]=await tx.select().from(billingDocuments)
     .where(and(eq(billingDocuments.id,id),eq(billingDocuments.userId,owner.id))).for("update").limit(1);

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getTransactionalDb } from "@/lib/db/transaction";
 import { auditEvents,billingDocuments } from "@/lib/db/schema";
 import { getOwner } from "@/lib/api/owner";
+import { ensureBillingSchema } from "@/lib/db/ensure-billing-schema";
 
 export const dynamic="force-dynamic";
 const schema=z.object({status:z.enum(["rejected","void"])}).strict();
@@ -15,6 +16,7 @@ export async function PATCH(request:Request,{params}:{params:Promise<{id:string}
  try{
   const parsed=schema.safeParse(await request.json());
   if(!parsed.success)return Response.json({error:"invalid_input",details:parsed.error.flatten()},{status:400});
+  await ensureBillingSchema();
   const result=await getTransactionalDb().transaction(async tx=>{
    const [document]=await tx.select().from(billingDocuments)
     .where(and(eq(billingDocuments.id,id),eq(billingDocuments.userId,owner.id))).for("update").limit(1);

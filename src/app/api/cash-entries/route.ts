@@ -8,7 +8,7 @@ import { getOwner } from "@/lib/api/owner";
 export const dynamic="force-dynamic";
 const schema=z.object({
   entryType:z.enum(["income","expense"]),
-  category:z.enum(["operating_income","gem_purchase","gem_sale","cutting","heat_treatment","rent","utilities","transport","travel","laboratory","certification","marketing","equipment","supplies","bank_charges","tax","other"]),
+  category:z.enum(["operating_income","gem_purchase","gem_sale","cutting","preforming","faceting","heat_treatment","rent","utilities","transport","travel","laboratory","certification","marketing","equipment","supplies","bank_charges","tax","other"]),
   entryDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   description:z.string().trim().min(2).max(240),
   amount:z.coerce.number().finite().positive().max(100000000000),

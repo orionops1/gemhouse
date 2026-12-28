@@ -9,7 +9,7 @@ import { issueTrackingToken, trackingUrl } from "@/lib/order-tracking";
 import {businessDate} from "@/lib/dates";
 
 export const dynamic="force-dynamic";
-const orderTypes=["gemstone","gemstone_sourcing","gem_cutting","heat_treatment","jewellery","bespoke_jewellery","repair","resizing","appraisal","other"] as const;
+const orderTypes=["gemstone","gemstone_sourcing","gem_cutting","preforming","faceting","heat_treatment","jewellery","bespoke_jewellery","repair","resizing","appraisal","other"] as const;
 const optionalDate=z.preprocess(v=>v===""||v===null?undefined:v,z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional());
 const optionalAmount=z.preprocess(v=>v===""||v===null?undefined:v,z.coerce.number().finite().min(0).max(100000000000).optional());
 const schema=z.object({

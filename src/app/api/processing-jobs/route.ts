@@ -11,7 +11,7 @@ const optionalDate=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional()
 const optionalNumber=(max=100000000000)=>z.preprocess(v=>v===""||v===null?undefined:v,z.coerce.number().finite().min(0).max(max).optional());
 const schema=z.object({
   jobNumber:z.string().trim().min(2).max(40),
-  jobType:z.enum(["cutting","heat_treatment","repolishing","repair","testing","other"]),
+  jobType:z.enum(["cutting","preforming","faceting","heat_treatment","repolishing","repair","testing","other"]),
   sourceItemId:z.string().uuid(),
   resultItemId:z.string().uuid().optional(),
   serviceContactId:z.string().uuid().optional(),

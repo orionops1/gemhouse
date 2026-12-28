@@ -188,7 +188,9 @@ const QUICK_PRESETS: Array<{
   description: string;
   unit: string;
 }> = [
-  { label: "Gem Cutting", lineType: "service", description: "Gemstone cutting & faceting", unit: "ct" },
+  { label: "Cutting", lineType: "service", description: "Gemstone cutting", unit: "ct" },
+  { label: "Preforming", lineType: "service", description: "Gemstone preforming", unit: "ct" },
+  { label: "Faceting", lineType: "service", description: "Gemstone faceting", unit: "ct" },
   { label: "Recut / Repolish", lineType: "service", description: "Recutting & repolishing service", unit: "stone" },
   { label: "Heat Treatment", lineType: "service", description: "Gemstone heat treatment", unit: "lot" },
   { label: "Lab Certificate", lineType: "service", description: "Gemological testing & certificate", unit: "cert" },

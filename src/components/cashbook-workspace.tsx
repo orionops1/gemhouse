@@ -5,7 +5,7 @@ import {ArrowLeft,ArrowDownLeft,ArrowUpRight,Plus,RefreshCw,Search,ShieldCheck,W
 import {businessDate} from "@/lib/dates";
 
 type Entry={id:string;entryType:string;category:string;entryDate:string;description:string;amount:string;currency:string;exchangeRateToLkr:string;paymentMethod:string|null;reference:string|null;notes:string|null};
-const categories=["operating_income","gem_purchase","gem_sale","cutting","heat_treatment","rent","utilities","transport","travel","laboratory","certification","marketing","equipment","supplies","bank_charges","tax","other"];
+const categories=["operating_income","gem_purchase","gem_sale","cutting","preforming","faceting","heat_treatment","rent","utilities","transport","travel","laboratory","certification","marketing","equipment","supplies","bank_charges","tax","other"];
 const label=(v:string)=>v.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
 const today=()=>businessDate();
 const fmt=(v:string|number,currency="LKR")=>new Intl.NumberFormat("en-LK",{style:"currency",currency,maximumFractionDigits:2}).format(Number(v||0));
